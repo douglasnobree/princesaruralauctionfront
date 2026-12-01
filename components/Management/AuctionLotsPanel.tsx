@@ -218,7 +218,7 @@ export function AuctionLotsPanel({
       );
       setDraft(null);
       setEditingId(null);
-      setNotice(editingId ? "Lote atualizado." : "Lote criado.");
+      setNotice(editingId ? "Lote atualizado." : result.data.status === "DRAFT" ? "Lote criado como rascunho. Altere o status para Aberto para incluí-lo no catálogo." : "Lote criado.");
       router.refresh();
     });
   }
@@ -540,7 +540,7 @@ function LotForm({
         <div>
           <h3 className="font-semibold">{editing ? "Editar lote" : "Novo lote"}</h3>
           <p className="mt-1 text-xs text-slate-500">
-            Os campos financeiros são informados em reais e enviados em centavos.
+            Informe os valores em reais.
           </p>
         </div>
         <button

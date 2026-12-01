@@ -25,7 +25,7 @@ import {
   searchAuctionParticipantsAction,
 } from "@/hooks/actions/auctionEngineActions";
 import { managerRead } from "@/lib/auctions/manager-read";
-import { getEngineQuickBidOptions } from "@/lib/auctions/engine-formatters";
+import { formatEngineBrtInstant, getEngineQuickBidOptions } from "@/lib/auctions/engine-formatters";
 import { getFloorBidAmount, mergeOperationSnapshot, type FloorBidValueDraft } from "@/lib/auctions/operation-state";
 import { useVisiblePoll } from "@/hooks/use-visible-poll";
 import { AuctionPendingEligibilityBids } from "@/components/Management/AuctionPendingEligibilityBids";
@@ -132,12 +132,14 @@ export function AuctionOperationPanel({
   initialError,
   capabilities,
   lots = [],
+  onFinished,
 }: {
   auctionId: string;
   initialSnapshot: EngineAuctionSnapshot | null;
   initialError?: string;
   capabilities: AuctionCapabilities;
   lots?: AuctionAdminLot[];
+  onFinished?: (auctionId: string) => void;
 }) {
   const [snapshot, setSnapshot] = useState(initialSnapshot);
   const snapshotRef = useRef(initialSnapshot);
@@ -164,6 +166,9 @@ export function AuctionOperationPanel({
   const streamVersionRef = useRef(initialSnapshot?.stream?.version);
   function applySnapshot(data: EngineAuctionSnapshot) {
     const next = mergeOperationSnapshot(snapshotRef.current, data);
+    if (next.auction.status === "FINISHED" && snapshotRef.current?.auction.status !== "FINISHED") {
+      onFinished?.(auctionId);
+    }
     snapshotRef.current = next;
     setSnapshot(next);
     return next;
@@ -304,6 +309,16 @@ export function AuctionOperationPanel({
     });
   }
   const historyLot = snapshot.lots.find((lot) => lot.externalId === selectedLot) ?? snapshot.lots.find((lot) => lot.status === "OPEN") ?? snapshot.lots[0];
+  const isMarket = auction.mode === "SHOPPING";
+  const isLive = auction.mode === "LIVE";
+  const availableTools = [
+    { value: "bids", label: "Lances e habilitações", visible: !isMarket && (capabilities.canViewBids || canOperate) },
+    { value: "participants", label: "Participantes", visible: canOperate },
+    { value: "broadcast", label: "Transmissão / OBS", visible: isLive },
+    { value: "communication", label: "Comunicação", visible: capabilities.canNotifyParticipants },
+  ] as const;
+  const visibleTools = availableTools.filter((item) => item.visible);
+  const activeTool = visibleTools.some((item) => item.value === tool) ? tool : visibleTools[0]?.value;
   function applyFloorBidResult(lotExternalId: string, result: EngineBidResult) {
     ++requestVersion.current;
     const current = snapshotRef.current;
@@ -331,14 +346,10 @@ export function AuctionOperationPanel({
       <div className="flex flex-col gap-3 border-b border-[#e9efeb] pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h2 id="operation-title" className="text-xl font-bold">
-            {auction.mode === "LIVE"
-              ? "Operação ao vivo"
-              : auction.mode === "SHOPPING"
-                ? "Operação de compra imediata"
-                : "Operação de pré-leilão"}
+            {isLive ? "Operação ao vivo" : isMarket ? "Operação do Mercado" : "Operação do Shopping"}
           </h2>
           <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-600">
-            Controle lotes, registre lances e acompanhe participantes nesta página.
+            {isMarket ? "Acompanhe os lotes à venda e as habilitações dos compradores." : "Controle lotes, registre lances e acompanhe participantes nesta página."}
           </p>
         </div>
         <span className="inline-flex w-fit items-center gap-2 rounded-full bg-white px-3 py-2 text-sm font-semibold shadow-sm">
@@ -346,12 +357,12 @@ export function AuctionOperationPanel({
             className={`size-2 rounded-full ${auction.status === "FINISHED" ? "bg-slate-400" : "bg-emerald-500"}`}
             aria-hidden="true"
           />
-          {auctionLabels[auction.status] ?? auction.status}
+          {auction.status === "SCHEDULED" && !auction.preBidEnabled ? "Programado" : (auctionLabels[auction.status] ?? auction.status)}
         </span>
       </div>
       <section className="rounded-2xl border border-[#dfe8e2] bg-white p-4 shadow-sm sm:p-5">
         <div className="flex flex-wrap gap-2" aria-label="Comandos do leilão">
-          <CommandButton
+          {isLive ? <><CommandButton
             label="Iniciar ao vivo"
             icon={<Play className="size-4" />}
             disabled={
@@ -407,7 +418,7 @@ export function AuctionOperationPanel({
                 ),
               )
             }
-          />
+          /></> : null}
           <CommandButton
             danger
             label="Encerrar leilão"
@@ -425,7 +436,7 @@ export function AuctionOperationPanel({
                   "finish",
                   auction.version,
                 ),
-                "Encerrar este leilão? Confira os lotes e lances antes de confirmar.",
+                isMarket ? "Encerrar o Mercado agora? Os demais lotes serão encerrados sem venda." : isLive ? "Encerrar este leilão? Confira os lotes e lances antes de confirmar." : "Encerrar o Shopping agora? Os lotes restantes serão finalizados e os lances válidos definirão os arremates.",
               )
             }
           />
@@ -448,9 +459,7 @@ export function AuctionOperationPanel({
             Baixar lotes (.txt)
           </button>
         </div>
-        <p className="mt-3 text-xs text-slate-500">
-          Os controles ficam disponíveis conforme o estado atual do leilão.
-        </p>
+        {auction.mode === "TIMED" && auction.status !== "FINISHED" ? <p className="mt-3 text-xs text-slate-600">Cada lote fecha no horário configurado. Para antecipar o fechamento dos lotes restantes, use Encerrar leilão.</p> : null}
       </section>
       {isPending ? <p role="status" className="flex items-center gap-2 text-sm font-semibold text-secondary"><Loader2 className="size-4 animate-spin" />Executando comando…</p> : null}
       {syncError ? <p role="alert" className="rounded-lg bg-amber-50 p-4 text-sm text-amber-900">Atualização interrompida. {syncError} Os valores exibidos podem estar desatualizados.</p> : null}
@@ -480,7 +489,7 @@ export function AuctionOperationPanel({
             Controle dos lotes
           </h3>
           <p className="mt-1 text-xs text-slate-500">
-            Acompanhe o valor e a liderança de cada lote. Selecione um lote para consultar seus lances.
+            {isMarket ? "Selecione um lote para consultar o preço fixo e a situação da venda." : "Acompanhe o valor e a liderança de cada lote. Selecione um lote para consultar seus lances."}
           </p>
         </div>
         <div className="flex flex-wrap items-end gap-3 border-b px-4 py-3 sm:px-5">
@@ -492,8 +501,8 @@ export function AuctionOperationPanel({
           {historyLot && capabilities.canManageLots && auction.mode === "LIVE" ? <button type="button" disabled={isPending || Boolean(syncError) || pendingBidRecovery} onClick={() => run(() => managerCurrentLotAction(auctionId, historyLot.externalId, auction.version))} className="min-h-11 rounded-lg border px-3 text-xs font-semibold disabled:opacity-40">Destacar na transmissão</button> : null}
           <span className="pb-3 text-xs text-muted-foreground">{snapshot.lots.filter((lot) => lot.status === "SOLD").length} vendido(s) · {snapshot.lots.length} lote(s)</span>
         </div>
-        {historyLot ? <EngineLotRow key={historyLot.id} auctionId={auctionId} currency={auction.currency} lot={historyLot}
-          canOperate={canOperate} onSelect={() => { setSelectedLot(historyLot.externalId); setTool("bids"); document.getElementById("operation-tools")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} selected
+        {historyLot ? <EngineLotRow key={historyLot.id} auctionId={auctionId} currency={auction.currency} lot={historyLot} isMarket={isMarket}
+          canOperate={canOperate} onSelect={!isMarket && (capabilities.canViewBids || canOperate) ? () => { setSelectedLot(historyLot.externalId); setTool("bids"); document.getElementById("operation-tools")?.scrollIntoView({ behavior: "smooth", block: "start" }); } : undefined} selected
           isPending={isPending || pendingBidRecovery} run={run} /> : <p className="p-5 text-sm text-muted-foreground">Nenhum lote disponível. Cadastre e publique os lotes para começar.</p>}
 
       </section>
@@ -513,14 +522,14 @@ export function AuctionOperationPanel({
           registrar lances assistidos.
         </p>
       ) : null}
-      <section id="operation-tools" className="scroll-mt-24 space-y-4">
+      {activeTool ? <section id="operation-tools" className="scroll-mt-24 space-y-4">
         <nav aria-label="Ferramentas da operação" className="flex flex-wrap gap-2 border-b pb-3">
-          {([{ value: "bids", label: "Lances e habilitações", visible: capabilities.canViewBids || canOperate }, { value: "participants", label: "Participantes", visible: canOperate }, { value: "broadcast", label: "Transmissão / OBS", visible: auction.mode === "LIVE" }, { value: "communication", label: "Comunicação", visible: capabilities.canNotifyParticipants }] as const).filter((item) => item.visible).map((item) => <button type="button" key={item.value} aria-pressed={tool === item.value} onClick={() => setTool(item.value)} className={`min-h-11 rounded-lg px-4 text-sm font-semibold ${tool === item.value ? "bg-secondary text-secondary-foreground" : "bg-muted text-muted-foreground"}`}>{item.label}</button>)}
+          {visibleTools.map((item) => <button type="button" key={item.value} aria-pressed={activeTool === item.value} onClick={() => setTool(item.value)} className={`min-h-11 rounded-lg px-4 text-sm font-semibold ${activeTool === item.value ? "bg-secondary text-secondary-foreground" : "bg-muted text-muted-foreground"}`}>{item.label}</button>)}
         </nav>
-        <div key={tool} className="management-panel-enter">
-          {tool === "bids" ? <div className="space-y-4">{historyLot && capabilities.canViewBids ? <AuctionBidHistory key={historyLot.externalId} auctionId={auctionId} lot={historyLot} canManage={canBid && !syncError && !pendingBidRecovery} onChanged={() => void refresh()} /> : null}{canOperate ? <AuctionPendingEligibilityBids auctionId={auctionId} canManageParticipants={canOperate && !pendingBidRecovery} /> : null}</div> : null}
-          {tool === "participants" && canOperate ? <AuctionParticipantsPanel auctionId={auctionId} lots={lots} capabilities={capabilities} /> : null}
-          {tool === "broadcast" ? <div className="space-y-4">      {auction.mode === "LIVE" ? (
+        <div key={activeTool} className="management-panel-enter">
+          {activeTool === "bids" ? <div className="space-y-4">{historyLot && capabilities.canViewBids ? <AuctionBidHistory key={historyLot.externalId} auctionId={auctionId} lot={historyLot} canManage={canBid && !syncError && !pendingBidRecovery} onChanged={() => void refresh()} /> : null}{canOperate ? <AuctionPendingEligibilityBids auctionId={auctionId} canManageParticipants={canOperate && !pendingBidRecovery} /> : null}</div> : null}
+          {activeTool === "participants" ? <AuctionParticipantsPanel auctionId={auctionId} lots={lots} capabilities={capabilities} /> : null}
+          {activeTool === "broadcast" ? <div className="space-y-4">      {auction.mode === "LIVE" ? (
         <details className="rounded-2xl border border-[#dfe8e2] bg-white p-4 shadow-sm sm:p-5">
           <summary className="min-h-11 cursor-pointer font-semibold">Fonte da transmissão · {snapshot.stream?.status === "LIVE" ? "Ao vivo" : "Configurar"}</summary>
           <div className="mt-4 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
@@ -648,9 +657,9 @@ export function AuctionOperationPanel({
         </details>
       ) : null}
 <AuctionBroadcastPanel auctionId={auctionId} canManage={canOperate} /></div> : null}
-          {tool === "communication" && capabilities.canNotifyParticipants ? <AuctionCommunicationPanel auctionId={auctionId} canNotify /> : null}
+          {activeTool === "communication" ? <AuctionCommunicationPanel auctionId={auctionId} canNotify /> : null}
         </div>
-      </section>
+      </section> : null}
     </section>
   );
 }
@@ -684,6 +693,7 @@ function EngineLotRow({
   auctionId,
   currency,
   lot,
+  isMarket,
   canOperate,
   onSelect,
   selected,
@@ -693,8 +703,9 @@ function EngineLotRow({
   auctionId: string;
   currency: string;
   lot: EngineLot;
+  isMarket: boolean;
   canOperate: boolean;
-  onSelect: () => void;
+  onSelect?: () => void;
   selected: boolean;
   isPending: boolean;
   run: (action: () => Promise<{ success: boolean; error?: string }>, confirmation?: string) => void;
@@ -714,25 +725,24 @@ function EngineLotRow({
             </span>
           </div>
           <h4 className="mt-2 truncate font-bold">{lot.title}</h4>
-          <p className="mt-1 truncate text-xs text-slate-500">
-            Próximo lance: {money(lot.nextBidCents, currency)}
-          </p>
+          {!isMarket && lot.status === "OPEN" ? <p className="mt-1 text-xs text-slate-600">Próximo lance: {money(lot.nextBidCents, currency)}</p> : null}
+          {!isMarket && lot.status === "OPEN" && lot.endsAt ? <p className="mt-1 text-xs text-slate-600">Encerra em {formatEngineBrtInstant(lot.endsAt)}</p> : null}
         </div>
         <div>
-          <p className="text-xs text-slate-500">Preço oficial</p>
+          <p className="text-xs text-slate-500">{isMarket ? "Preço fixo" : lot.status === "SOLD" ? "Valor de arremate" : "Preço oficial"}</p>
           <p key={lot.currentPriceCents} className="management-value-change mt-1 text-lg font-bold tabular-nums">
-            {money(lot.currentPriceCents, currency)}
+            {money(isMarket ? lot.fixedPriceCents ?? lot.startingBidCents : lot.currentPriceCents, currency)}
           </p>
         </div>
         <div>
-          <p className="text-xs text-slate-500">Liderança</p>
+          <p className="text-xs text-slate-500">{isMarket ? "Comprador" : lot.status === "SOLD" ? "Arrematante" : "Liderança"}</p>
           <p className="mt-1 truncate font-semibold">
-            {lot.currentBidderName || lot.currentBidderAlias || "Sem lances"}
+            {lot.winnerName || lot.currentBidderName || lot.currentBidderAlias || (isMarket ? "Sem compra" : "Sem lances")}
           </p>
         </div>
         <div className="flex flex-wrap gap-2 sm:col-span-3">
-          <button type="button" onClick={onSelect} aria-pressed={selected} className="min-h-11 rounded-lg border px-3 text-xs font-semibold">Ver lances</button>
-          <button type="button" disabled={!canOperate || isPending || ["SOLD", "UNSOLD", "CANCELLED"].includes(lot.status)} onClick={() => run(() => managerLotCommandAction(auctionId, lot.externalId, "announce", lot.version))} className="min-h-11 rounded-lg border px-3 text-xs font-semibold disabled:opacity-40">Anunciar lote</button>
+          {onSelect ? <button type="button" onClick={onSelect} className="min-h-11 rounded-lg border px-3 text-xs font-semibold">Ver lances</button> : null}
+          {!isMarket ? <button type="button" disabled={!canOperate || isPending || ["SOLD", "UNSOLD", "CANCELLED"].includes(lot.status)} onClick={() => run(() => managerLotCommandAction(auctionId, lot.externalId, "announce", lot.version))} className="min-h-11 rounded-lg border px-3 text-xs font-semibold disabled:opacity-40">Anunciar lote</button> : null}
           <button type="button" disabled={!canOperate || isPending || !["DRAFT", "QUEUED", "OPEN", "PAUSED"].includes(lot.status)} onClick={() => run(() => managerLotCommandAction(auctionId, lot.externalId, "withdraw", lot.version), `Retirar o lote ${lot.lotNumber} deste leilão?`)} className="min-h-11 rounded-lg border px-3 text-xs font-semibold text-red-700 disabled:opacity-40">Retirar lote</button>
           <button
             type="button"
@@ -803,7 +813,7 @@ function EngineLotRow({
                   "sell",
                   lot.version,
                 ),
-                `Encerrar o lote ${lot.lotNumber} por ${money(lot.currentPriceCents, currency)}?`,
+                lot.currentPriceCents && !isMarket ? `Encerrar o lote ${lot.lotNumber} por ${money(lot.currentPriceCents, currency)}?` : `Encerrar o lote ${lot.lotNumber} sem venda?`,
               )
             }
             disabled={
@@ -811,7 +821,7 @@ function EngineLotRow({
             }
             className="inline-flex min-h-9 items-center rounded-lg bg-red-700 px-3 text-xs font-semibold text-white hover:bg-red-800 disabled:opacity-40"
           >
-            {lot.currentPriceCents ? "Vender" : "Encerrar sem venda"}
+            {lot.currentPriceCents && !isMarket ? "Vender" : "Encerrar sem venda"}
           </button>
         </div>
       </div>

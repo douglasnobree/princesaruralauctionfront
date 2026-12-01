@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { AuctionLotStatusBadge } from "@/components/Auction/AuctionStatusBadge";
 import type { EngineLot } from "@/lib/auctions/engine-types";
+import { formatEngineBrtInstant } from "@/lib/auctions/engine-formatters";
 import { getBidderDisplayName } from "@/lib/auctions/bidder-display";
 import type { AuctionLot, AuctionMode } from "@/lib/auctions/types";
 import { AuctionWindowCountdown } from "@/components/Auction/AuctionWindowCountdown";
@@ -14,6 +15,7 @@ interface AuctionLotCardProps {
 	mode?: AuctionMode;
 	preBidActive?: boolean;
 	preBidEndsAt?: string | null;
+	marketEndsAt?: string | null;
 	serverTime?: string;
 }
 
@@ -24,7 +26,7 @@ function formatCents(value: string | null | undefined, currency = "BRL") {
 	return new Intl.NumberFormat("pt-BR", { style: "currency", currency }).format(Number(amount));
 }
 
-export function AuctionLotCard({ lot, engineLot, currency = "BRL", mode, preBidActive = false, preBidEndsAt, serverTime }: AuctionLotCardProps) {
+export function AuctionLotCard({ lot, engineLot, currency = "BRL", mode, preBidActive = false, preBidEndsAt, marketEndsAt, serverTime }: AuctionLotCardProps) {
 	const href = `/leiloes/${lot.auctionSlug}/lotes/${lot.slug}`;
 	const isMarket = mode === "SHOPPING";
 	const status = engineLot?.status ?? lot.status;
@@ -56,14 +58,14 @@ export function AuctionLotCard({ lot, engineLot, currency = "BRL", mode, preBidA
 					</div>
 				</div>
 
-				<div className="border-b bg-muted/55 px-3 py-2">
+				{!isMarket || marketEndsAt || isSold || isUnsold ? <div className="border-b bg-muted/55 px-3 py-2">
 					<div className="flex items-center gap-1 text-xs text-muted-foreground">
-						<CalendarDays className="size-3.5 shrink-0" />
-						{isUnsold ? "Lote não vendido" : isSold ? "Lote vendido" : lot.status === "OPEN" && lot.closesAt
+						<CalendarDays className="size-3.5 shrink-0" aria-hidden="true" />
+						{isUnsold ? "Lote não vendido" : isSold ? "Lote vendido" : isMarket && marketEndsAt ? `Compras até ${formatEngineBrtInstant(marketEndsAt)}` : lot.status === "OPEN" && lot.closesAt
 							? `Encerra em ${lot.closesAtLabel}`
 							: lot.closesAtLabel}
 					</div>
-				</div>
+				</div> : null}
 
 				<div className="space-y-3 p-3 sm:p-4">
 					<h2 className="min-h-12 text-base font-bold leading-tight text-foreground">

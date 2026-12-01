@@ -409,7 +409,7 @@ export function AuctionLotBidPanel({
 		if (result.success && result.data) {
 			const nextState = registrationState(result.data.status);
 			setRegistration(nextState);
-			setFeedback({ type: "success", message: nextState === "approved" ? "Cadastro confirmado. Você já pode enviar lances neste lote." : "Solicitação enviada. A equipe PR Leilões fará a validação do seu cadastro." });
+			setFeedback({ type: "success", message: nextState === "approved" ? (isShopping ? "Cadastro confirmado. Você já pode comprar este lote." : "Cadastro confirmado. Você já pode enviar lances neste lote.") : "Solicitação enviada. A equipe PR Leilões fará a validação do seu cadastro." });
 			setRegistrationDialogOpen(false);
 		} else {
 			setRegistration("available");

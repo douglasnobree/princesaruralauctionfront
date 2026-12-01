@@ -86,7 +86,9 @@ test("Shopping rejects missing or non-increasing auction closing before saving",
     submit(h.render());
     await h.settle();
     assert.equal(saves, 0);
-    assert.match(find(h.render(), (node) => node.props?.role === "status").props.children, /encerramento posterior ao início/);
+    const rendered = h.render();
+    assert.equal(byId(rendered, "auction-ends-timed").props["aria-invalid"], true);
+    assert.match(find(rendered, (node) => node.props?.id === "auction-ends-timed" && node.props.error).props.error, /encerramento posterior ao início/);
   }
 });
 

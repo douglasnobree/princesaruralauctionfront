@@ -134,7 +134,7 @@ export function BookBuyerForm({ auctionId, buyer }: { auctionId: string; buyer: 
   return (
     <form className="rounded-lg border border-amber-200 bg-white p-4" onSubmit={save}>
       <h3 className="font-bold text-slate-900">{buyer.name}</h3>
-      <p className="mt-1 text-sm text-slate-700">Lotes: {buyer.lotNumbers.join(", ")}. O comprador é identificado automaticamente pelo lance vencedor.</p>
+      <p className="mt-1 text-sm text-slate-700">Lotes adquiridos: {buyer.lotNumbers.join(", ")}.</p>
       <p className="mt-1 text-xs text-slate-600">Preencha os dados uma única vez; eles ficam vinculados a este book.</p>
 
       <fieldset disabled={pending || !buyer.participantId} className="mt-4 space-y-4">
@@ -150,7 +150,7 @@ export function BookBuyerForm({ auctionId, buyer }: { auctionId: string; buyer: 
           {pending ? "Salvando…" : "Salvar cadastro do book"}
         </button>
       </fieldset>
-      {!buyer.participantId ? <p role="alert" className="mt-2 text-sm text-red-800">Não foi possível identificar o cadastro do vencedor. Atualize o relatório quando o histórico estiver disponível.</p> : null}
+      {!buyer.participantId ? <p role="alert" className="mt-2 text-sm text-red-800">Não foi possível identificar o cadastro do comprador. Atualize o relatório para consultar os dados da venda.</p> : null}
       <p role="status" className="mt-2 text-sm">{message}</p>
     </form>
   );
