@@ -201,11 +201,7 @@ export function AuctionLiveExperience({
             <h1 className='mt-4 text-2xl font-bold tracking-tight sm:text-4xl'>
               {title}
             </h1>
-            {introDescription ? (
-              <p className='mt-3 max-w-3xl whitespace-pre-wrap text-sm leading-6 text-muted-foreground'>
-                {introDescription}
-              </p>
-            ) : null}
+            {introDescription ? <AuctionIntro description={introDescription} /> : null}
             <div className='mt-5 flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium text-muted-foreground'>
               {date ? (
                 <span className='inline-flex items-center gap-2'>
@@ -313,6 +309,32 @@ export function AuctionLiveExperience({
           </details>
         ) : null}
       </div>
+    </div>
+  );
+}
+
+function AuctionIntro({ description }: { description: string }) {
+  const textClass = 'max-w-prose whitespace-pre-wrap break-words text-sm leading-6 text-muted-foreground';
+  const lines = description.split(/\r?\n/);
+  if (description.length <= 160 && lines.length <= 2) {
+    return <p className={`mt-3 ${textClass}`}>{description}</p>;
+  }
+
+  const summary = lines.filter((line) => line.trim()).slice(0, 2).join(' ').trim();
+  const excerpt = summary.length > 160
+    ? summary.slice(0, 160).replace(/\s+\S*$/, '') || summary.slice(0, 160)
+    : summary;
+
+  return (
+    <div className='mt-3 [&:has(details[open])>p]:hidden'>
+      <p className={`line-clamp-3 ${textClass}`}>{excerpt}…</p>
+      <details className='group'>
+        <summary className='min-h-11 w-fit cursor-pointer content-center rounded-sm text-sm font-semibold text-secondary focus-visible:outline-2 focus-visible:outline-ring'>
+          <span className='group-open:hidden'>Ver mais</span>
+          <span className='hidden group-open:inline'>Ver menos</span>
+        </summary>
+        <p className={textClass}>{description}</p>
+      </details>
     </div>
   );
 }
