@@ -39,6 +39,7 @@ async function parseResponse<T>(response: Response, fallback: string): Promise<A
 function revalidateAuctions() {
   revalidatePath("/admin/leiloes");
   revalidatePath("/admin/leiloes/novo");
+  revalidatePath("/admin/leiloes/excluidos");
   revalidatePath("/admin/leiloes/[id]", "page");
   revalidatePath("/admin/leiloes/[id]/lotes", "page");
   revalidatePath("/leiloes");
@@ -50,6 +51,20 @@ export async function getAdminAuctionsAction(status?: AuctionAdminStatus): Promi
   try { return parseResponse(await auctionFetch(`/auctions/manage${status ? `?status=${encodeURIComponent(status)}` : ""}`), "Não foi possível carregar os leilões."); }
   catch { return { success: false, error: "Não foi possível conectar ao serviço de leilões." }; }
 }
+export async function getDeletedAuctionsAction(query: string, cursor?: string): Promise<ActionResult<{
+  items: Array<Pick<AuctionAdmin, "id" | "title" | "slug">>;
+  nextCursor?: string;
+}>> {
+  const params = new URLSearchParams();
+  if (query) params.set("q", query);
+  if (cursor) params.set("cursor", cursor);
+  try {
+    return parseResponse(await auctionFetch(`/auctions/manage/deleted?${params}`, { cache: "no-store" }), "Não foi possível consultar os leilões excluídos.");
+  } catch {
+    return { success: false, error: "Não foi possível consultar os leilões excluídos." };
+  }
+}
+
 export async function getAdminAuctionAction(id: string): Promise<ActionResult<AuctionAdmin>> {
   try { return parseResponse(await auctionFetch(`/auctions/manage/${encodeURIComponent(id)}`), "Leilão não encontrado."); }
   catch { return { success: false, error: "Não foi possível carregar o leilão." }; }
