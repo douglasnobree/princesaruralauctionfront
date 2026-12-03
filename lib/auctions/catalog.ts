@@ -263,7 +263,7 @@ function mapLot(lot: ApiAuctionLot, auctionSlug?: string, mode?: Auction["mode"]
 	};
 }
 
-function mapAuction(auction: ApiAuction): Auction {
+export function mapAuction(auction: ApiAuction): Auction {
 	const lots = (auction.lots ?? []).map((lot) => mapLot(lot, auction.slug, auction.mode, auction.preBidEndsAt));
 	const desktopBannerUrl = auction.desktopBannerUrl ? resolveAsset(auction.desktopBannerUrl, "/uploads/auctions/banners/") : null;
 	const mobileBannerUrl = auction.mobileBannerUrl ? resolveAsset(auction.mobileBannerUrl, "/uploads/auctions/banners/") : null;

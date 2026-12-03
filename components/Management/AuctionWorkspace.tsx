@@ -158,6 +158,11 @@ export function AuctionWorkspace({
         <div className="flex flex-wrap gap-2 lg:justify-end">
           {workspaceCapabilities.canEdit ? <Link href={`/admin/leiloes/${auction.id}?aba=dados`} onClick={(event) => { event.preventDefault(); changeTab("dados"); }} className="inline-flex min-h-9 items-center gap-2 rounded-md border bg-background px-3 text-sm font-semibold outline-none transition-[background-color,scale] duration-150 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.96]"><Pencil className="size-4" aria-hidden="true" />Editar dados</Link> : null}
           {canEditLots ? <Link href={`/admin/leiloes/${auction.id}?aba=lotes`} onClick={(event) => { event.preventDefault(); changeTab("lotes"); }} className="inline-flex min-h-9 items-center gap-2 rounded-md border bg-background px-3 text-sm font-semibold outline-none transition-[background-color,scale] duration-150 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.96]"><ListOrdered className="size-4" aria-hidden="true" />{auction.availableActions?.canManageLots === false ? "Editar lotes" : "Gerenciar lotes"}</Link> : null}
+          {auction.status === "DRAFT" ? (
+            <Link href={`/admin/leiloes/${encodeURIComponent(auction.id)}/previa`} prefetch={false} className="inline-flex min-h-11 items-center gap-2 rounded-md border bg-background px-3 text-sm font-semibold hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">
+              <MonitorPlay className="size-4" aria-hidden="true" />Prévia pública
+            </Link>
+          ) : null}
           {capabilities.canViewReports ? <Link href={`/admin/leiloes/${auction.id}/relatorio`} className="inline-flex min-h-9 items-center gap-2 rounded-md bg-secondary px-3 text-sm font-semibold text-secondary-foreground outline-none transition-[background-color,scale] duration-150 hover:bg-secondary/90 focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.96]"><FileBarChart className="size-4" aria-hidden="true" />Ver relatório</Link> : null}
           {capabilities.canDelete && (auction.availableActions?.canDelete ?? true) ? <DeleteAuctionButton auction={auction} redirectOnDelete /> : null}
         </div>

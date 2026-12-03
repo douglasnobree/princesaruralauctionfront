@@ -108,6 +108,7 @@ type AuctionLiveExperienceProps = {
   genealogyCatalogUrl?: string;
   catalogLots?: AuctionLot[];
   sandbox?: boolean;
+  previewPath?: string;
 };
 
 export function AuctionLiveExperience({
@@ -129,6 +130,7 @@ export function AuctionLiveExperience({
   genealogyCatalogUrl,
   catalogLots = [],
   sandbox = false,
+  previewPath,
 }: AuctionLiveExperienceProps) {
   const introDescription = getAuctionIntroDescription(description, regulationText);
   const engineStatus = initialSnapshot?.auction.status;
@@ -142,7 +144,7 @@ export function AuctionLiveExperience({
     : false;
   const isLiveRunning = mode === 'LIVE' && displayedStatus === 'RUNNING';
   const isLotCatalog =
-    mode !== 'LIVE' ||
+    mode !== 'LIVE' || Boolean(previewPath) ||
     (catalogLots.length > 0 &&
       (!initialSnapshot
         ? status === 'PRE_LAUNCH'
@@ -237,7 +239,9 @@ export function AuctionLiveExperience({
                 Lotes do leilão
               </h2>
               <p className='mt-1 max-w-3xl text-sm leading-6 text-muted-foreground'>
-                Consulte os lotes disponíveis, vendidos e não vendidos até o encerramento do leilão.
+                {previewPath
+                  ? 'Confira os lotes que estarão visíveis na página pública.'
+                  : 'Consulte os lotes disponíveis, vendidos e não vendidos até o encerramento do leilão.'}
               </p>
             </div>
             {visibleCatalogLots.length > 0 ? (
@@ -246,6 +250,7 @@ export function AuctionLiveExperience({
                   <AuctionLotCard
                     key={catalogLot.id}
                     lot={catalogLot}
+                    previewPath={previewPath}
                     engineLot={initialSnapshot?.lots.find(
                       (engineLot) =>
                         engineLot.externalId === catalogLot.id ||
