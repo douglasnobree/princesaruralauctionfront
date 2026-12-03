@@ -260,6 +260,7 @@ export function AuctionLiveExperience({
                     mode={mode}
                     preBidActive={preBidOpen}
                     preBidEndsAt={initialSnapshot?.auction.preBidEndsAt}
+                    marketEndsAt={initialSnapshot?.auction.endsAt}
                     serverTime={initialSnapshot?.serverTime}
                   />
                 ))}

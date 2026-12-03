@@ -197,6 +197,8 @@ function BuyerBlock({ buyer, currency }: { buyer: AuctionReportBuyerDetail; curr
 
 function ReportContent({ report, auction, canComplete }: { report: AuctionReport; auction?: AuctionAdmin; canComplete: boolean }) {
   const currency = report.auction.currency || "BRL";
+  const isMarket = report.auction.mode === "SHOPPING";
+  const modeLabel = isMarket ? "Mercado" : report.auction.mode === "TIMED" ? "Shopping" : "Ao vivo";
   const lots = lotViews(report, auction);
   const completeness = report.completeness || { ready: true, requiredCount: 0, recommendedCount: 0, missing: [] };
   const completionLots: CompletionLot[] = lots
@@ -236,7 +238,7 @@ function ReportContent({ report, auction, canComplete }: { report: AuctionReport
           <Link href={`/admin/leiloes/${report.auction.id}`} className="text-sm font-semibold text-[#075b3e] underline-offset-4 hover:underline">← Voltar ao workspace</Link>
           <p className="mt-4 text-xs font-bold uppercase tracking-[0.18em] text-[#f08a24]">Book final</p>
           <h1 className="mt-1 text-3xl font-black tracking-tight">{report.auction.title}</h1>
-          <p className="mt-1 text-sm text-slate-600">{formatAuctionDate(report.auction.startsAt)} · {report.auction.mode}</p>
+          <p className="mt-1 text-sm text-slate-600">{formatAuctionDate(report.auction.startsAt)} · {modeLabel}</p>
         </div>
         <ReportPrintButton downloadHref={`/api/auctions/${encodeURIComponent(report.auction.id)}/report/pdf`} canGenerate={completeness.ready} />
       </header>
@@ -254,7 +256,11 @@ function ReportContent({ report, auction, canComplete }: { report: AuctionReport
       </div>
 
       <ReportSection title="Lotes vendidos">
-        <ReportTable headers={["Lote", "Vendedor", "Comprador", "Qtde.", "Valor"]} rows={soldLots.map((lot) => [<span className="font-bold" key="lot">{lot.number}</span>, <span key="seller">{lot.sellerName}</span>, <span key="buyer" className="font-semibold">{lot.winnerDisplay}</span>, <span key="quantity">{lot.quantity}</span>, <span key="value" className="font-semibold tabular-nums">{money(lotValue(lot), currency)}</span>])} empty="Nenhum lote vendido foi encontrado." />
+        <ReportTable
+          headers={["Lote", "Vendedor", "Comprador", "Qtde.", ...(isMarket ? ["Data da venda"] : []), "Valor"]}
+          rows={soldLots.map((lot) => [lot.number, lot.sellerName, lot.winnerDisplay, lot.quantity, ...(isMarket ? [formatAuctionDate(lot.closedAt)] : []), money(lotValue(lot), currency)])}
+          empty="Nenhum lote vendido foi encontrado."
+        />
       </ReportSection>
 
       <ReportSection title="Resumo">
@@ -273,20 +279,20 @@ function ReportContent({ report, auction, canComplete }: { report: AuctionReport
         <ReportTable headers={["Posição", "Comprador", "Lotes", "Animais", "Total compras", "Média/lote", "Média/animal"]} rows={buyersRanking.map((item) => [item.position, <span key="name" className="font-semibold">{item.participantName}<br /><span className="font-normal text-slate-500">Lotes: {item.lotNumbers.join(", ")}</span></span>, item.lotCount, item.quantity, money(item.totalValueCents, currency), money(item.averageLotValueCents, currency), money(item.averageUnitValueCents, currency)])} empty="Nenhum comprador identificado nos lotes vendidos." />
       </ReportSection>
 
-      <ReportSection title="Último lance por lote">
+      {!isMarket ? <ReportSection title="Último lance por lote">
         <ReportTable headers={["Lote", "Descrição", "Vencedor", "Quem deu o último lance", "Data", "Valor"]} rows={lastBidRows} />
-      </ReportSection>
+      </ReportSection> : null}
 
       <ReportSection title="Relação de compradores" className="space-y-3">
         {buyerDetails.length ? buyerDetails.map((buyer) => <BuyerBlock key={`${buyer.participantId || buyer.name}-${buyer.lotNumbers.join("-")}`} buyer={buyer} currency={currency} />) : <p className="text-sm text-slate-500">Nenhum comprador identificado.</p>}
       </ReportSection>
 
-      {lots.map((lot) => <ReportSection key={lot.id} title={`Histórico de lances · Lote ${lot.number}`}>
+      {!isMarket && lots.map((lot) => <ReportSection key={lot.id} title={`Histórico de lances · Lote ${lot.number}`}>
         <ReportTable headers={["Data", "Participante", "Valor", "Canal do lance", "Origem de aquisição", "Situação"]} rows={(lot.bidHistory || lot.recentBids).map((bid) => [formatAuctionDate(bid.acceptedAt), bid.bidderAlias, money(bid.amountCents, currency), ({ ONLINE: "Online", FLOOR: "Presencial", PHONE: "Telefone", PROXY: "Automático" })[bid.origin] || bid.origin, acquisitionSourceLabel(bid.acquisitionSource), bid.status === "VOIDED" ? `Anulado: ${bid.voidReason || "Sem motivo informado"}` : "Válido"])} empty="Nenhum lance disponível para este lote." />
       </ReportSection>)}
 
       <ReportSection title="Origem dos participantes">
-        <ReportTable headers={["Origem", "Participantes", "Lances", "Receita"]} rows={report.summary.acquisitionSources.map((item) => [acquisitionSourceLabel(item.source), item.participantCount, item.bidCount, money(item.revenueCents, currency)])} empty="Nenhuma origem registrada." />
+        <ReportTable headers={["Origem", "Participantes", ...(isMarket ? [] : ["Lances"]), "Receita"]} rows={report.summary.acquisitionSources.map((item) => [acquisitionSourceLabel(item.source), item.participantCount, ...(isMarket ? [] : [item.bidCount]), money(item.revenueCents, currency)])} empty="Nenhuma origem registrada." />
       </ReportSection>
 
       <p className="pb-3 text-right text-[10px] text-slate-500 print:hidden">Relatório gerado em {formatAuctionDate(report.generatedAt)}.</p>

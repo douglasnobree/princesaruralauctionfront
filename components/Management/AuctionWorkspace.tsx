@@ -93,7 +93,20 @@ export function AuctionWorkspace({
 }) {
   const pathname = usePathname();
   const params = useSearchParams();
-  const tab = getTab(params.get("aba") ?? (auction.status === "OPEN" ? "operacao" : "resumo"));
+  const [finishedAuctionId, setFinishedAuctionId] = useState<string | null>(null);
+  const operationFinished = engineSnapshot?.auction.status === "FINISHED" || finishedAuctionId === auction.id;
+  const status = operationFinished && auction.status !== "CANCELLED" ? "CLOSED" : auction.status;
+  const isMarket = auction.mode === "SHOPPING";
+  const isTimed = auction.mode === "TIMED";
+  const hasPreBidSchedule = Boolean(auction.preBidStartsAt || auction.preBidEndsAt);
+  const visibleTabs = tabs.filter((item) =>
+    (item.value !== "comunicacao" || capabilities.canNotifyParticipants) &&
+    (item.value !== "lances" || (!isMarket && (capabilities.canViewBids || capabilities.canManageStatus))) &&
+    (item.value !== "vendas" || (isMarket && capabilities.canManageStatus)) &&
+    (item.value !== "transmissao" || !isMarket),
+  );
+  const requestedTab = getTab(params.get("aba") ?? (auction.status === "OPEN" ? "operacao" : "resumo"));
+  const tab = visibleTabs.some((item) => item.value === requestedTab) ? requestedTab : "resumo";
 
   function changeTab(next: Tab) {
     const query = new URLSearchParams(params.toString());
@@ -103,19 +116,18 @@ export function AuctionWorkspace({
 
   const workspaceCapabilities = {
     ...capabilities,
-    canEdit: capabilities.canEdit && (auction.availableActions?.canEdit ?? true),
+    canEdit: capabilities.canEdit && !operationFinished && (auction.availableActions?.canEdit ?? true),
     canManageLots:
-      capabilities.canManageLots &&
+      capabilities.canManageLots && !operationFinished &&
       (auction.availableActions?.canManageLots ?? true),
   };
   const canEditLots =
     capabilities.canManageLots &&
     (auction.availableActions?.canEditLots ?? true);
   const canCreateLots =
-    capabilities.canManageLots &&
+    capabilities.canManageLots && !operationFinished &&
     (auction.availableActions?.canCreateLots ?? workspaceCapabilities.canManageLots);
   const publicLots = lots.filter((lot) => ["OPEN", "SOLD", "CLOSED"].includes(lot.status));
-  const hasPreBidSchedule = Boolean(auction.preBidStartsAt || auction.preBidEndsAt);
   const auctionStartMs = auction.startsAt ? new Date(auction.startsAt).getTime() : Number.NaN;
   const agendaReady = auction.mode === "SHOPPING"
     ? Boolean(auction.startsAt && auction.endsAt && new Date(auction.endsAt).getTime() > new Date(auction.startsAt).getTime())
@@ -129,6 +141,18 @@ export function AuctionWorkspace({
     publicLots.length > 0,
   ];
   const completed = readiness.filter(Boolean).length;
+  const publishBlockCode = auction.availableActions?.reasons.publish?.code;
+  const publishCorrection = (() => {
+    switch (publishBlockCode) {
+      case "AUCTION_WITHOUT_LOTS":
+      case "AUCTION_WITHOUT_PUBLIC_LOTS":
+      case "TIMED_LOT_CLOSE_REQUIRED":
+        return canEditLots ? { label: "Ir para lotes", tab: "lotes" as const } : undefined;
+      case "AUCTION_BANNER_REQUIRED":
+      case "MARKET_END_REQUIRED":
+        return workspaceCapabilities.canEdit ? { label: "Editar dados", tab: "dados" as const } : undefined;
+    }
+  })();
 
   return (
     <div className="w-full space-y-6 pb-10">
@@ -143,8 +167,8 @@ export function AuctionWorkspace({
           </Link>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className={`inline-flex rounded-md border px-2 py-1 text-xs font-semibold ${statusClasses[auction.status]}`}>
-                {formatAuctionStatus(auction.status)}
+              <span className={`inline-flex rounded-md border px-2 py-1 text-xs font-semibold ${statusClasses[status]}`}>
+                {formatAuctionStatus(status)}
               </span>
               <span className="text-xs text-muted-foreground">{auction.mode === "LIVE" ? "Ao vivo" : auction.mode === "SHOPPING" ? "Mercado" : "Shopping"} · /{auction.slug}</span>
             </div>
@@ -152,7 +176,7 @@ export function AuctionWorkspace({
             <p className="mt-1 text-sm text-muted-foreground">
               Início {formatAuctionDate(auction.startsAt)} · {auction.lotCount} lote(s) · {auction.mode === "SHOPPING" ? "preço fixo" : `incremento ${formatCents(auction.incrementCents)}`}
             </p>
-            <AuctionStatusControls auction={auction} capabilities={capabilities} operationUnavailable={!engineSnapshot} />
+            <AuctionStatusControls auction={{ ...auction, status }} capabilities={capabilities} operationUnavailable={!engineSnapshot} correction={publishCorrection ? { label: publishCorrection.label, onClick: () => changeTab(publishCorrection.tab) } : undefined} />
           </div>
         </div>
         <div className="flex flex-wrap gap-2 lg:justify-end">
@@ -170,7 +194,7 @@ export function AuctionWorkspace({
 
       <nav className="overflow-x-auto pb-1" aria-label="Seções do workspace">
         <div className="flex min-w-max gap-1 rounded-xl border bg-card p-1">
-          {tabs.filter((item) => (item.value !== "comunicacao" || capabilities.canNotifyParticipants) && (item.value !== "lances" || capabilities.canViewBids || capabilities.canManageStatus) && (item.value !== "vendas" || (auction.mode === "SHOPPING" && capabilities.canManageStatus))).map(({ value, label, icon: Icon }) => (
+          {visibleTabs.map(({ value, label, icon: Icon }) => (
             <button
               type="button"
               key={value}
@@ -179,7 +203,7 @@ export function AuctionWorkspace({
               className={`inline-flex min-h-10 items-center gap-2 rounded-md px-3 text-sm font-medium outline-none transition-[background-color,color,scale] duration-150 focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.96] sm:px-4 ${tab === value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
             >
               <Icon className="size-4" aria-hidden="true" />
-              {label}
+              {value === "lances" && isTimed && !hasPreBidSchedule ? "Lances" : label}
             </button>
           ))}
         </div>
@@ -201,7 +225,7 @@ export function AuctionWorkspace({
               {["Nome e início", "Agenda configurada", "Banner adicionado", "Lote visível"].map((label, index) => (
                 <li key={label} className="flex items-center justify-between gap-3 rounded-lg bg-muted/30 px-3 py-2.5 text-sm">
                   <span className="flex items-center gap-2">{readiness[index] ? <CheckCircle2 className="size-4 text-secondary" aria-hidden="true" /> : <Circle className="size-4 text-muted-foreground" aria-hidden="true" />}{label}</span>
-                  {!readiness[index] ? <button type="button" onClick={() => changeTab(index === 3 ? "lotes" : "dados")} className="text-xs font-medium text-primary underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring">Corrigir</button> : null}
+                  {!readiness[index] ? <button type="button" onClick={() => changeTab(index === 3 || (index === 1 && isTimed && publicLots.length) ? "lotes" : "dados")} className="text-xs font-medium text-primary underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring">Corrigir</button> : null}
                 </li>
               ))}
             </ul>
@@ -209,10 +233,9 @@ export function AuctionWorkspace({
           <div className="grid overflow-hidden rounded-xl border bg-card sm:grid-cols-2 xl:grid-cols-4">
             <Metric label="Formato" value={auction.mode === "LIVE" ? "Leilão ao vivo" : auction.mode === "SHOPPING" ? "Mercado · preço fixo" : "Shopping · tempo determinado"} />
             <Metric label="Início" value={formatAuctionDate(auction.startsAt)} />
-            <Metric label={auction.mode === "SHOPPING" ? "Fim do Mercado" : auction.mode === "TIMED" ? "Encerramento" : "Fim da etapa"} value={auction.mode === "TIMED" ? "Configurado por lote" : formatAuctionDate(auction.endsAt)} />
+            <Metric label={isMarket ? "Fim do Mercado" : isTimed ? "Encerramento padrão" : "Fim da etapa"} value={isTimed && !auction.endsAt ? "Configurado por lote" : formatAuctionDate(auction.endsAt)} />
             <Metric label={auction.mode === "SHOPPING" ? "Lotes" : "Lotes e incremento"} value={auction.mode === "SHOPPING" ? String(auction.lotCount) : `${auction.lotCount} · ${formatCents(auction.incrementCents)}`} />
           </div>
-          {auction.availableActions?.reasons.publish ? <div className="space-y-2"><div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"><p className="font-semibold">Publicação pendente</p><p className="mt-1">{auction.availableActions.reasons.publish.message}</p></div><button type="button" onClick={() => changeTab("dados")} className="text-sm font-medium text-primary underline underline-offset-2">Abrir correção</button></div> : null}
         </div>
       ) : null}
       {tab === "dados" ? <AuctionForm initialData={auction} capabilities={workspaceCapabilities} /> : null}
@@ -224,7 +247,7 @@ export function AuctionWorkspace({
               <Gavel className="size-5" aria-hidden="true" />
               <p className="text-xs font-semibold uppercase tracking-[0.14em]">Gestão de lances</p>
             </div>
-            <h2 id="pending-bids-title" className="mt-2 text-xl font-bold tracking-tight sm:text-2xl">Lances e pré-leilões</h2>
+            <h2 id="pending-bids-title" className="mt-2 text-xl font-bold tracking-tight sm:text-2xl">{isTimed && !hasPreBidSchedule ? "Lances" : "Lances e pré-leilões"}</h2>
             <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">
               Consulte os lances enviados por participantes que ainda aguardam habilitação, confira os dados do usuário e libere sua participação sem sair desta página.
             </p>
@@ -236,7 +259,7 @@ export function AuctionWorkspace({
       {tab === "participantes" ? <AuctionParticipantsPanel auctionId={auction.id} lots={lots} capabilities={capabilities} /> : null}
       {tab === "vendas" && auction.mode === "SHOPPING" && capabilities.canManageStatus ? <AuctionMarketSalesPanel auctionId={auction.id} /> : null}
       {tab === "comunicacao" ? <AuctionCommunicationPanel auctionId={auction.id} canNotify={capabilities.canNotifyParticipants} /> : null}
-      {tab === "operacao" ? <AuctionOperationPanel key={engineSnapshot ? "ready" : "pending"} auctionId={auction.id} initialSnapshot={engineSnapshot} initialError={engineError} capabilities={capabilities} lots={lots} /> : null}
+      {tab === "operacao" ? <AuctionOperationPanel key={engineSnapshot ? "ready" : "pending"} auctionId={auction.id} initialSnapshot={engineSnapshot} initialError={engineError} capabilities={capabilities} lots={lots} onFinished={setFinishedAuctionId} /> : null}
       {engineError && tab === "resumo" ? <p role="status" className="text-sm text-amber-800">{engineError} A operação permite tentar novamente.</p> : null}
       {tab === "transmissao" ? <AuctionBroadcastPanel auctionId={auction.id} canManage={capabilities.canManageStatus} /> : null}
       </div>
@@ -248,7 +271,7 @@ function Metric({ label, value }: { label: string; value: string }) {
   return <div className="border-b p-4 last:border-b-0 sm:border-r sm:last:border-r-0 xl:border-b-0"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 font-semibold">{value}</p></div>;
 }
 
-function AuctionStatusControls({ auction, capabilities, operationUnavailable }: { auction: AuctionAdmin; capabilities: AuctionCapabilities; operationUnavailable: boolean }) {
+function AuctionStatusControls({ auction, capabilities, operationUnavailable, correction }: { auction: AuctionAdmin; capabilities: AuctionCapabilities; operationUnavailable: boolean; correction?: { label: string; onClick: () => void } }) {
   const router = useRouter();
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -280,7 +303,7 @@ function AuctionStatusControls({ auction, capabilities, operationUnavailable }: 
         {capabilities.canManageStatus && auction.availableActions?.canCancel !== false && auction.status !== "CANCELLED" && auction.status !== "CLOSED" ? <button type="button" onClick={cancel} disabled={pending} className="inline-flex min-h-9 items-center gap-2 rounded-md border border-destructive/30 px-3 text-sm font-semibold text-destructive outline-none transition-[background-color,scale] duration-150 hover:bg-destructive/10 focus-visible:ring-2 focus-visible:ring-destructive/40 active:scale-[0.96] disabled:opacity-50"><XCircle className="size-4" aria-hidden="true" />Cancelar</button> : null}
         <span role="status" className="text-xs font-semibold text-muted-foreground">{notice}</span>
       </div>
-      {showPublish && publishBlockedReason ? <p id="publish-blocked-reason" className="max-w-xl text-sm text-amber-800">Publicação pendente: {publishBlockedReason}</p> : null}
+      {showPublish && publishBlockedReason ? <div className="max-w-xl text-sm text-amber-800"><p id="publish-blocked-reason">Publicação pendente: {publishBlockedReason}</p>{correction ? <button type="button" className="min-h-9 font-semibold text-foreground underline underline-offset-2" onClick={correction.onClick}>{correction.label}</button> : null}</div> : null}
       {showPublish && alreadyPublished && !publishBlockedReason ? <p className="text-sm text-muted-foreground">O leilão está publicado, mas a operação não foi carregada. Prepare a operação para sincronizar os lotes e tentar novamente.</p> : null}
     </div>
   );

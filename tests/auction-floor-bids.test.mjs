@@ -186,7 +186,7 @@ test("lot versions are compared as integers and stale prices can still be correc
   assert.equal(operationState.mergeOperationSnapshot(current, correction).lots[0].nextBidCents, "12000");
 });
 
-function setupOperation(read) {
+function setupOperation(read, onFinished) {
   const values = [];
   const effects = [];
   const cleanups = [];
@@ -232,7 +232,7 @@ function setupOperation(read) {
     sockets,
     render() {
       cursor = 0;
-      return AuctionOperationPanel({ auctionId: "auction-1", initialSnapshot: snapshot(), capabilities: { canManageStatus: true, canManageBids: true } });
+      return AuctionOperationPanel({ auctionId: "auction-1", initialSnapshot: snapshot(), capabilities: { canManageStatus: true, canManageBids: true }, onFinished });
     },
     floorProps() { return find(this.render(), (node) => node.type?.name === "FloorBidPanel").props; },
     async settle() {
@@ -256,6 +256,18 @@ test("the operation panel follows an engine event before the next polling interv
     h.sockets[0].onmessage({ data: JSON.stringify({ type: "event", event: { eventType: "bid.accepted" } }) });
     await h.settle();
     assert.equal(h.floorProps().selectedLot.nextBidCents, "15000");
+  } finally { h.close(); }
+});
+
+test("the operation panel reports a finished auction to the workspace once", async () => {
+  const current = snapshot();
+  const closed = { ...current, auction: { ...current.auction, status: "FINISHED", version: "2" } };
+  const reported = [];
+  const h = setupOperation(async () => closed, (auctionId) => reported.push(auctionId));
+  try {
+    await h.floorProps().onRefresh();
+    await h.floorProps().onRefresh();
+    assert.deepEqual(reported, ["auction-1"]);
   } finally { h.close(); }
 });
 
