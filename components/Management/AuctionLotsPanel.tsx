@@ -6,6 +6,7 @@ import {
   ArrowDown,
   ArrowUp,
   ChevronDown,
+  Download,
   FileUp,
   History,
   Pencil,
@@ -131,6 +132,7 @@ export function AuctionLotsPanel({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [historyLotId, setHistoryLotId] = useState<string | null>(null);
+  const [genealogyFile, setGenealogyFile] = useState<File | null>(null);
   const [isPending, startTransition] = useTransition();
   const sortedLots = useMemo(
     () => [...lots].sort((a, b) => a.sortOrder - b.sortOrder || a.number - b.number),
@@ -147,12 +149,14 @@ export function AuctionLotsPanel({
 
   function startCreate() {
     if (!canCreate) return;
+    setGenealogyFile(null);
     setEditingId(null);
     setDraft({ ...blank, closesAt: mode === "TIMED" ? toDateTimeLocalBrt(auctionEndsAt) : "", number: String(Math.max(0, ...sortedLots.map((lot) => lot.number)) + 1) });
     setNotice(null);
   }
 
   function startEdit(lot: AuctionAdminLot) {
+    setGenealogyFile(null);
     setEditingId(lot.id);
     setDraft({ ...draftFromLot(lot), closesAt: toDateTimeLocalBrt(lot.closesAt ?? (mode === "TIMED" ? auctionEndsAt : null)) });
     setNotice(null);
@@ -216,6 +220,20 @@ export function AuctionLotsPanel({
           ? current.map((lot) => (lot.id === editingId ? result.data! : lot))
           : [...current, result.data!],
       );
+      if (genealogyFile) {
+        const savedLot = result.data;
+        const uploaded = await uploadAuctionLotGenealogyAction(
+          auctionId, savedLot.id, genealogyFile, draft.changeReason.trim() || undefined,
+        );
+        if (!uploaded.success || !uploaded.data) {
+          setEditingId(savedLot.id);
+          setNotice(`Lote salvo, mas o envio da genealogia falhou. ${uploaded.error || "Salve novamente para tentar o envio."}`);
+          router.refresh();
+          return;
+        }
+        setLots((current) => current.map((lot) => lot.id === savedLot.id ? uploaded.data! : lot));
+      }
+      setGenealogyFile(null);
       setDraft(null);
       setEditingId(null);
       setNotice(editingId ? "Lote atualizado." : "Lote criado.");
@@ -462,7 +480,11 @@ export function AuctionLotsPanel({
           requiresChangeReason={requiresChangeReason}
           disabled={isPending || (editingId ? !canEdit : !canCreate)}
           onChange={updateDraft}
-        onCancel={() => {
+          genealogyFile={genealogyFile}
+          genealogyLot={lots.find((lot) => lot.id === editingId)}
+          onGenealogyChange={setGenealogyFile}
+          onCancel={() => {
+            setGenealogyFile(null);
             setDraft(null);
             setEditingId(null);
           }}
@@ -520,8 +542,14 @@ function LotForm({
   onCancel,
   onSubmit,
   mode,
+  genealogyFile,
+  genealogyLot,
+  onGenealogyChange,
 }: {
   draft: Draft;
+  genealogyFile: File | null;
+  genealogyLot?: AuctionAdminLot;
+  onGenealogyChange: (file: File | null) => void;
   editing: boolean;
   requiresChangeReason: boolean;
   disabled: boolean;
@@ -700,6 +728,7 @@ function LotForm({
           disabled={disabled}
         />
       </div>
+      <GenealogyField file={genealogyFile} lot={genealogyLot} disabled={disabled} onChange={onGenealogyChange} />
       <div className="mt-5 flex flex-wrap justify-end gap-2">
         <button
           type="button"
@@ -718,6 +747,87 @@ function LotForm({
         </button>
       </div>
     </form>
+  );
+}
+
+function GenealogyField({ file, lot, disabled, onChange }: {
+  file: File | null;
+  lot?: AuctionAdminLot;
+  disabled: boolean;
+  onChange: (file: File | null) => void;
+}) {
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  async function download() {
+    setError("");
+    setLoading(true);
+    try {
+      let documentFile: Blob;
+      if (file) {
+        documentFile = file;
+      } else if (lot?.genealogyUrl) {
+        const response = await fetch(getAuctionAssetUrl(lot.genealogyUrl), { credentials: "omit" });
+        if (!response.ok) throw new Error("Não foi possível baixar a genealogia.");
+        documentFile = await response.blob();
+      } else {
+        return;
+      }
+      const url = URL.createObjectURL(documentFile);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = file?.name || lot?.genealogyFilename?.split("/").pop() || "genealogia.pdf";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      setError("Não foi possível baixar a genealogia. Tente novamente.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="mt-5 space-y-2">
+      <label htmlFor="lot-genealogy" className="block text-xs font-semibold text-slate-700">Genealogia</label>
+      <input
+        id="lot-genealogy"
+        type="file"
+        accept="application/pdf"
+        disabled={disabled}
+        className="block w-full text-sm file:mr-3 file:min-h-10 file:rounded-md file:border-0 file:bg-muted file:px-3"
+        aria-describedby="lot-genealogy-help"
+        onChange={(event) => {
+          const selected = event.currentTarget.files?.[0];
+          event.currentTarget.value = "";
+          if (!selected) return;
+          if (selected.size > 10 * 1024 * 1024 || selected.type !== "application/pdf") {
+            setError("Escolha um PDF de até 10 MB.");
+            return;
+          }
+          setError("");
+          onChange(selected);
+        }}
+      />
+      <p id="lot-genealogy-help" className="break-all text-xs text-muted-foreground">
+        {file?.name || lot?.genealogyFilename || "PDF de até 10 MB. O envio acontece ao salvar o lote."}
+      </p>
+      <div className="flex flex-wrap items-center gap-3">
+        {file || lot?.genealogyUrl ? (
+          <button type="button" disabled={disabled || loading} onClick={download} className="inline-flex min-h-11 items-center gap-2 rounded-md border px-3 text-sm font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50">
+            <Download className="size-4" aria-hidden="true" />
+            {loading ? "Baixando…" : "Ver genealogia"}
+          </button>
+        ) : null}
+        {file ? (
+          <button type="button" disabled={disabled} onClick={() => { setError(""); onChange(null); }} className="min-h-11 rounded-md px-2 text-sm text-muted-foreground hover:bg-muted">
+            Descartar seleção
+          </button>
+        ) : null}
+      </div>
+      {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
+    </div>
   );
 }
 
@@ -830,10 +940,10 @@ function LotRow({
         ) : null}
         <label className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[#dfe8e2] px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50">
           <FileUp className="size-3.5" aria-hidden="true" />
-          Genealogia
+          Enviar genealogia
           <input
             type="file"
-            accept="application/pdf,image/*"
+            accept="application/pdf"
             onChange={(event) => {
               onGenealogy(event.target.files?.[0] ?? null);
               event.currentTarget.value = "";
