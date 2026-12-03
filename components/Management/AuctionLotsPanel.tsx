@@ -137,6 +137,7 @@ export function AuctionLotsPanel({
   const [notice, setNotice] = useState<string | null>(null);
   const [historyLotId, setHistoryLotId] = useState<string | null>(null);
   const [genealogyFile, setGenealogyFile] = useState<File | null>(null);
+  const [genealogyRetryDraft, setGenealogyRetryDraft] = useState<Draft | null>(null);
   const [isPending, startTransition] = useTransition();
   const sortedLots = useMemo(
     () => [...lots].sort((a, b) => a.sortOrder - b.sortOrder || a.number - b.number),
@@ -146,6 +147,14 @@ export function AuctionLotsPanel({
   const canEdit = canEditLots ?? canMutate;
   const canCreate = canCreateLots ?? canMutate;
   const requiresChangeReason = canEdit && !canMutate;
+  const retryingGenealogy = Boolean(editingId && genealogyFile && draft === genealogyRetryDraft);
+
+  function closeLotForm() {
+    setGenealogyFile(null);
+    setGenealogyRetryDraft(null);
+    setDraft(null);
+    setEditingId(null);
+  }
 
   function updateDraft<K extends keyof Draft>(key: K, value: Draft[K]) {
     setDraft((current) => (current ? { ...current, [key]: value } : current));
@@ -154,6 +163,7 @@ export function AuctionLotsPanel({
   function startCreate() {
     if (!canCreate) return;
     setGenealogyFile(null);
+    setGenealogyRetryDraft(null);
     setEditingId(null);
     setDraft({ ...blank, closesAt: mode === "TIMED" ? toDateTimeLocalBrt(auctionEndsAt) : "", number: String(Math.max(0, ...sortedLots.map((lot) => lot.number)) + 1) });
     setNotice(null);
@@ -161,6 +171,7 @@ export function AuctionLotsPanel({
 
   function startEdit(lot: AuctionAdminLot) {
     setGenealogyFile(null);
+    setGenealogyRetryDraft(null);
     setEditingId(lot.id);
     setDraft({ ...draftFromLot(lot), closesAt: toDateTimeLocalBrt(lot.closesAt ?? (mode === "TIMED" ? auctionEndsAt : null)) });
     setNotice(null);
@@ -171,6 +182,21 @@ export function AuctionLotsPanel({
     if (!draft || (editingId ? !canEdit : !canCreate)) return;
     if (requiresChangeReason && !draft.changeReason.trim()) {
       setNotice(`Informe uma justificativa para ${editingId ? "editar" : "adicionar"} o lote após o início do leilão.`);
+      return;
+    }
+
+    const changeReason = draft.changeReason.trim() || undefined;
+    if (retryingGenealogy && editingId && genealogyFile) {
+      startTransition(async () => {
+        const error = await sendGenealogy(editingId, genealogyFile, changeReason);
+        if (error) {
+          setNotice(error);
+          return;
+        }
+        closeLotForm();
+        setNotice("Genealogia enviada.");
+        router.refresh();
+      });
       return;
     }
 
@@ -216,7 +242,7 @@ export function AuctionLotsPanel({
         documentText: draft.documentText.trim() || undefined,
         youtubeUrl: draft.youtubeUrl.trim() || undefined,
         ...(requiresChangeReason
-          ? { changeReason: draft.changeReason.trim() }
+          ? { changeReason }
           : {}),
       };
       const result = editingId
@@ -233,20 +259,18 @@ export function AuctionLotsPanel({
       );
       if (genealogyFile) {
         const savedLot = result.data;
-        const uploaded = await uploadAuctionLotGenealogyAction(
-          auctionId, savedLot.id, genealogyFile, draft.changeReason.trim() || undefined,
-        );
-        if (!uploaded.success || !uploaded.data) {
+        const error = await sendGenealogy(savedLot.id, genealogyFile, changeReason);
+        if (error) {
+          const savedDraft = { ...draft, startingBid: centsToReais(savedLot.startingBidCents) };
           setEditingId(savedLot.id);
-          setNotice(`Lote salvo, mas o envio da genealogia falhou. ${uploaded.error || "Salve novamente para tentar o envio."}`);
+          setDraft((current) => current === draft ? savedDraft : current);
+          setGenealogyRetryDraft(savedDraft);
+          setNotice(`Lote salvo, mas o envio da genealogia falhou. ${error}`);
           router.refresh();
           return;
         }
-        setLots((current) => current.map((lot) => lot.id === savedLot.id ? uploaded.data! : lot));
       }
-      setGenealogyFile(null);
-      setDraft(null);
-      setEditingId(null);
+      closeLotForm();
       setNotice(editingId ? "Lote atualizado." : "Lote criado.");
       router.refresh();
     });
@@ -419,27 +443,25 @@ export function AuctionLotsPanel({
     });
   }
 
+  async function sendGenealogy(lotId: string, file: File, changeReason?: string) {
+    const result = await uploadAuctionLotGenealogyAction(auctionId, lotId, file, changeReason)
+      .catch(() => null);
+    if (!result?.success || !result.data) {
+      return result?.error || "Não foi possível enviar a genealogia.";
+    }
+
+    const updatedLot = result.data;
+    setLots((current) => current.map((lot) => lot.id === lotId ? updatedLot : lot));
+    return null;
+  }
+
   function uploadGenealogy(lot: AuctionAdminLot, file: File | null) {
     if (!file || !canEdit) return;
     const changeReason = requestChangeReason("enviar a genealogia ao lote");
     if (changeReason === null) return;
     startTransition(async () => {
-      const result = await uploadAuctionLotGenealogyAction(
-        auctionId,
-        lot.id,
-        file,
-        changeReason || undefined,
-      );
-      setNotice(
-        result.success
-          ? "Genealogia enviada."
-          : result.error || "Não foi possível enviar a genealogia.",
-      );
-      if (result.success && result.data) {
-        setLots((current) =>
-          current.map((item) => (item.id === lot.id ? result.data! : item)),
-        );
-      }
+      const error = await sendGenealogy(lot.id, file, changeReason || undefined);
+      setNotice(error || "Genealogia enviada.");
     });
   }
 
@@ -496,11 +518,8 @@ export function AuctionLotsPanel({
           genealogyFile={genealogyFile}
           genealogyLot={lots.find((lot) => lot.id === editingId)}
           onGenealogyChange={setGenealogyFile}
-          onCancel={() => {
-            setGenealogyFile(null);
-            setDraft(null);
-            setEditingId(null);
-          }}
+          retryingGenealogy={retryingGenealogy}
+          onCancel={closeLotForm}
           onSubmit={saveLot}
           mode={mode}
         />
@@ -560,6 +579,7 @@ function LotForm({
   genealogyFile,
   genealogyLot,
   onGenealogyChange,
+  retryingGenealogy,
 }: {
   draft: Draft;
   defaultStartingBidCents?: number | null;
@@ -567,6 +587,7 @@ function LotForm({
   genealogyFile: File | null;
   genealogyLot?: AuctionAdminLot;
   onGenealogyChange: (file: File | null) => void;
+  retryingGenealogy: boolean;
   editing: boolean;
   requiresChangeReason: boolean;
   disabled: boolean;
@@ -576,6 +597,9 @@ function LotForm({
   mode: AuctionAdminMode;
 }) {
   const isShopping = mode === "SHOPPING";
+  const saveLabel = retryingGenealogy
+    ? "Tentar enviar genealogia"
+    : editing ? "Salvar lote" : "Criar lote";
   return (
     <form
       onSubmit={onSubmit}
@@ -763,7 +787,7 @@ function LotForm({
           className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#08734e] px-3.5 text-sm font-semibold text-white hover:bg-[#075b3e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f08a24] disabled:opacity-50"
         >
           <Save className="size-4" aria-hidden="true" />
-          {disabled ? "Salvando…" : editing ? "Salvar lote" : "Criar lote"}
+          {disabled ? "Salvando…" : saveLabel}
         </button>
       </div>
     </form>

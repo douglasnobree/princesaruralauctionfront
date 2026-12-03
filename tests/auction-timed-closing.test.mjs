@@ -125,6 +125,61 @@ test("new Shopping lots inherit the auction end and allow editing it before savi
   }
 });
 
+for (const failure of ["API error", "transport error"]) {
+  test(`retries the PDF for an already saved lot after ${failure}`, async () => {
+    const calls = { create: 0, update: 0, uploads: [] };
+    const savedLot = {
+      id: "lot-1", number: 1, sortOrder: 1, title: "Lote herdado", slug: "lote-herdado",
+      startingBidCents: 12500, incrementCents: 10000, incrementInherited: true, images: [],
+    };
+    const h = harness("components/Management/AuctionLotsPanel.tsx", "AuctionLotsPanel", {
+      auctionId: auction.id, initialLots: [], mode: "TIMED", auctionEndsAt: auction.endsAt,
+      defaultStartingBidCents: 12500, capabilities: { canManageLots: true },
+    }, {
+      createAuctionLotAction: async () => { calls.create++; return { success: true, data: savedLot }; },
+      updateAuctionLotAction: async () => { calls.update++; return { success: true, data: savedLot }; },
+      uploadAuctionLotGenealogyAction: async (id, lotId, file) => {
+        calls.uploads.push({ id, lotId, file });
+        if (calls.uploads.length === 1) {
+          if (failure === "transport error") throw new Error("Conexão interrompida");
+          return { success: false, error: "Não foi possível enviar a genealogia." };
+        }
+        return { success: true, data: { ...savedLot, genealogyFilename: "genealogia.pdf" } };
+      },
+    });
+
+    find(h.render(), (node) => node.type === "button" && React.Children.toArray(node.props.children).includes("Novo lote")).props.onClick();
+    const form = () => find(h.render(), (node) => node.type?.name === "LotForm");
+    form().props.onChange("title", "Lote herdado");
+    const file = new File(["%PDF-1.4"], "genealogia.pdf", { type: "application/pdf" });
+    form().props.onGenealogyChange(file);
+    form().props.onSubmit({ preventDefault() {} });
+    await h.settle();
+
+    assert.match(find(h.render(), (node) => node.props?.role === "status").props.children, /Lote salvo/);
+    const retryProps = form().props;
+    const retryForm = form().type(retryProps);
+    assert.equal(byId(retryForm, "lot-starting").props.value, "125");
+    const retryButton = find(retryForm, (node) =>
+      node.type === "button" && React.Children.toArray(node.props.children).includes("Tentar enviar genealogia"),
+    );
+    assert.ok(retryButton);
+    form().props.onSubmit({ preventDefault() {} });
+    await h.settle();
+
+    assert.deepEqual(calls, {
+      create: 1,
+      update: 0,
+      uploads: [
+        { id: auction.id, lotId: savedLot.id, file },
+        { id: auction.id, lotId: savedLot.id, file },
+      ],
+    });
+    assert.equal(form(), undefined);
+    assert.match(find(h.render(), (node) => node.props?.role === "status").props.children, /Genealogia enviada/);
+});
+}
+
 test("editing a lot preserves its custom end or fills a missing end from the auction", () => {
   for (const closing of [null, "2099-01-01T20:00:00Z"]) {
     const lot = { id: "lot-1", number: 1, sortOrder: 1, title: "Lote 1", slug: "lote-1", closesAt: closing, images: [] };
