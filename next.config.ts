@@ -10,6 +10,8 @@ const nextConfig: NextConfig = {
 	// Allow the development HMR and Server Action resources from that same local host.
 	allowedDevOrigins: isDev ? ["127.0.0.1"] : undefined,
 	experimental: {
+		// Proxy buffering must also allow the multipart envelope for a 10 MB file.
+		proxyClientMaxBodySize: '12mb',
 		serverActions: {
 			// One image up to 10 MB per request, plus multipart overhead.
 			bodySizeLimit: '12mb',
