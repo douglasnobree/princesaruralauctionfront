@@ -296,6 +296,7 @@ function mapAuction(auction: ApiAuction): Auction {
 			coverImage || lots[0]?.image,
 			"/uploads/auctions/covers/",
 		),
+		posterUrl: coverImage ? resolveAsset(coverImage, "/uploads/auctions/covers/") : null,
 		desktopBannerUrl,
 		mobileBannerUrl,
 		genealogyCatalogUrl: `${API_BASE_URL}/auctions/public/${encodeURIComponent(auction.slug)}/genealogy-catalog`,

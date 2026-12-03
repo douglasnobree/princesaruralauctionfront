@@ -64,6 +64,7 @@ export type Auction = {
 	lotCount: number;
 	status: AuctionStatus;
 	image: string;
+	posterUrl?: string | null;
 	desktopBannerUrl?: string | null;
 	mobileBannerUrl?: string | null;
 	genealogyCatalogUrl: string;

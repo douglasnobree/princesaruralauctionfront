@@ -16,6 +16,7 @@ import {
   createAuctionAction,
   updateAuctionAction,
   saveAuctionBannerAction,
+  uploadAuctionCoverImageAction,
 } from "@/hooks/actions/auctionActions";
 import {
   fromDateTimeLocalBrt,
@@ -151,6 +152,8 @@ export function AuctionForm({
   const [form, setForm] = useState<FormState>(() => getInitialState(initialData));
   const [banners, setBanners] = useState<Partial<Record<"desktop" | "mobile", File | null>>>({});
   const [bannerUrls, setBannerUrls] = useState({ desktop: initialData?.desktopBannerUrl, mobile: initialData?.mobileBannerUrl });
+  const [poster, setPoster] = useState<File | null>();
+  const [posterUrl, setPosterUrl] = useState(initialData?.coverImageUrl ?? initialData?.coverImage);
   const [notice, setNotice] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -231,6 +234,7 @@ export function AuctionForm({
           ? Number(form.plannedLotCount)
           : undefined,
       };
+      if (poster === null && savedId.current) input.coverImage = "";
       const result = savedId.current
         ? await updateAuctionAction(savedId.current, input)
         : await createAuctionAction(input);
@@ -239,6 +243,18 @@ export function AuctionForm({
         return;
       }
       savedId.current = result.data.id;
+      if (poster) {
+        const uploaded = await uploadAuctionCoverImageAction(result.data.id, poster);
+        if (!uploaded.success || !uploaded.data) {
+          setNotice(`Dados salvos, mas o cartaz não foi salvo. ${uploaded.error || "Salve novamente para tentar concluir."}`);
+          return;
+        }
+        setPosterUrl(uploaded.data.coverImageUrl ?? uploaded.data.coverImage);
+        setPoster(undefined);
+      } else if (poster === null) {
+        setPosterUrl(null);
+        setPoster(undefined);
+      }
       for (const device of ["desktop", "mobile"] as const) {
         if (banners[device] === undefined) continue;
         const bannerResult = await saveAuctionBannerAction(result.data.id, device, banners[device] ?? null);
@@ -368,9 +384,10 @@ export function AuctionForm({
 
         <section className="rounded-xl border bg-card p-5" aria-labelledby="auction-banners-title">
           <h2 id="auction-banners-title" className="font-semibold">Banners da página do leilão</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Os banners aparecem no topo da página e identificam o leilão na listagem. Sem banner para celular, será usada a imagem para desktop.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Os banners aparecem no topo da página. O cartaz identifica o leilão na agenda.</p>
           <div className="mt-5 grid gap-5 md:grid-cols-2">
             {(["desktop", "mobile"] as const).map((device) => <AuctionBannerField key={device} device={device} savedUrl={bannerUrls[device]} value={banners[device]} disabled={fieldDisabled} onChange={(file) => setBanners((current) => ({ ...current, [device]: file }))} />)}
+            <AuctionBannerField device="poster" savedUrl={posterUrl} value={poster} disabled={fieldDisabled} onChange={setPoster} />
           </div>
         </section>
 
