@@ -98,7 +98,7 @@ function draftFromLot(lot: AuctionAdminLot): Draft {
     increment: centsToReais(lot.incrementCents),
     paymentDescription: lot.paymentDescription ?? "",
     broadcastInstallmentText: lot.broadcastInstallmentText ?? "",
-    deliveryDescription: lot.deliveryDescription ?? "",
+    deliveryDescription: lot.deliveryInherited ? "" : lot.deliveryDescription ?? "",
     closesAt: toDateTimeLocalBrt(lot.closesAt),
     documentText: lot.documentText ?? "",
     youtubeUrl: lot.youtubeUrl ?? "",
@@ -114,6 +114,8 @@ export function AuctionLotsPanel({
   canCreateLots,
   mode,
   auctionEndsAt,
+  defaultStartingBidCents,
+  defaultDelivery,
   engineLots = [],
 }: {
   auctionId: string;
@@ -123,6 +125,8 @@ export function AuctionLotsPanel({
   canCreateLots?: boolean;
   mode: AuctionAdminMode;
   auctionEndsAt?: string | null;
+  defaultStartingBidCents?: number | null;
+  defaultDelivery?: string | null;
   engineLots?: EngineLot[];
 }) {
   const isShopping = mode === "SHOPPING";
@@ -170,8 +174,13 @@ export function AuctionLotsPanel({
       return;
     }
 
+    const startingBidCents = reaisToCents(draft.startingBid);
+    const usesDefault = !editingId && !draft.startingBid.trim() && defaultStartingBidCents != null;
+    if (!usesDefault && (startingBidCents === undefined || startingBidCents > 2147483647)) {
+      setNotice("Informe um valor válido para o lote.");
+      return;
+    }
     startTransition(async () => {
-      const startingBidCents = reaisToCents(draft.startingBid) ?? 0;
       const incrementCents = draft.increment
         ? reaisToCents(draft.increment) ?? null
         : null;
@@ -200,7 +209,9 @@ export function AuctionLotsPanel({
         ...(!isShopping
           ? { broadcastInstallmentText: draft.broadcastInstallmentText.trim() || null }
           : {}),
-        deliveryDescription: draft.deliveryDescription.trim() || undefined,
+        ...(draft.deliveryDescription !== initialDraft?.deliveryDescription
+          ? { deliveryDescription: draft.deliveryDescription.trim() || null }
+          : {}),
         ...(!isShopping ? { closesAt: fromDateTimeLocalBrt(draft.closesAt) } : {}),
         documentText: draft.documentText.trim() || undefined,
         youtubeUrl: draft.youtubeUrl.trim() || undefined,
@@ -480,6 +491,8 @@ export function AuctionLotsPanel({
           requiresChangeReason={requiresChangeReason}
           disabled={isPending || (editingId ? !canEdit : !canCreate)}
           onChange={updateDraft}
+          defaultStartingBidCents={defaultStartingBidCents}
+          defaultDelivery={defaultDelivery}
           genealogyFile={genealogyFile}
           genealogyLot={lots.find((lot) => lot.id === editingId)}
           onGenealogyChange={setGenealogyFile}
@@ -542,11 +555,15 @@ function LotForm({
   onCancel,
   onSubmit,
   mode,
+  defaultStartingBidCents,
+  defaultDelivery,
   genealogyFile,
   genealogyLot,
   onGenealogyChange,
 }: {
   draft: Draft;
+  defaultStartingBidCents?: number | null;
+  defaultDelivery?: string | null;
   genealogyFile: File | null;
   genealogyLot?: AuctionAdminLot;
   onGenealogyChange: (file: File | null) => void;
@@ -647,14 +664,15 @@ function LotForm({
         <Field label={isShopping ? "Valor do lote (R$)" : "Lance inicial (R$)"} id="lot-starting">
           <input
             id="lot-starting"
-            required
+            required={editing || defaultStartingBidCents == null}
             value={draft.startingBid}
             onChange={(event) => onChange("startingBid", event.target.value)}
             inputMode="decimal"
-            placeholder="0,00"
+            placeholder={!editing && defaultStartingBidCents != null ? centsToReais(defaultStartingBidCents) : "0,00"}
             disabled={disabled}
             className="admin-field"
           />
+          {!editing && defaultStartingBidCents != null ? <span className="mt-1 block text-xs font-normal text-muted-foreground">Em branco, usa {formatCents(defaultStartingBidCents)} do leilão.</span> : null}
         </Field>
         {!isShopping ? <>
           <Field label="Incremento (R$)" id="lot-increment">
@@ -714,8 +732,10 @@ function LotForm({
           disabled={disabled}
         />
         <TextArea
-          label="Entrega"
+          label="Frete e entrega"
           id="lot-delivery"
+          placeholder={defaultDelivery || undefined}
+          hint={defaultDelivery ? "Em branco, usa as condições do leilão." : undefined}
           value={draft.deliveryDescription}
           onChange={(value) => onChange("deliveryDescription", value)}
           disabled={disabled}
@@ -1144,10 +1164,14 @@ function TextArea({
   value,
   onChange,
   disabled,
+  placeholder,
+  hint,
 }: {
   label: string;
   id: string;
   value: string;
+  placeholder?: string;
+  hint?: string;
   onChange: (value: string) => void;
   disabled: boolean;
 }) {
@@ -1156,11 +1180,14 @@ function TextArea({
       <textarea
         id={id}
         value={value}
+        placeholder={placeholder}
+        aria-describedby={hint ? `${id}-help` : undefined}
         onChange={(event) => onChange(event.target.value)}
         disabled={disabled}
         rows={3}
         className="admin-field mt-1.5 h-auto py-2"
       />
+      {hint ? <span id={`${id}-help`} className="mt-1 block text-xs font-normal text-muted-foreground">{hint}</span> : null}
     </Field>
   );
 }

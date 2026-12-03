@@ -17,7 +17,7 @@ export type AuctionAdminLot = {
   category: AuctionAdminCategory; status: AuctionLotAdminStatus; startingBidCents?: number | null;
   incrementCents?: number | null; incrementInherited?: boolean; secondaryIncrementCents?: number | null;
   currentBidCents?: number | null; nextBidCents?: number | null; currentBidderName?: string | null;
-  bidCount?: number; paymentDescription?: string | null; deliveryDescription?: string | null;
+  bidCount?: number; paymentDescription?: string | null; deliveryDescription?: string | null; deliveryInherited?: boolean;
   details?: unknown; comments?: string[]; closesAt?: string | null; documentText?: string | null;
   broadcastInstallmentText?: string | null;
   youtubeUrl?: string | null; genealogyFilename?: string | null; genealogyUrl?: string | null;
@@ -27,13 +27,14 @@ export type AuctionAdmin = {
   id: string; title: string; slug: string; category?: AuctionAdminCategory | null; mode: AuctionAdminMode;
   description?: string | null; coverImage?: string | null; coverImageUrl?: string | null;
   desktopBannerUrl?: string | null; mobileBannerUrl?: string | null;
+  defaultStartingBidCents?: number | null;
   regulationText?: string | null; paymentText?: string | null; deliveryText?: string | null;
   preBidStartsAt?: string | null; preBidEndsAt?: string | null; pauseHours?: number | null; startsAt: string; endsAt?: string | null;
   incrementCents?: number | null; incrementInherited?: boolean; secondaryIncrementCents?: number | null;
   extensionMinutes?: number | null; plannedLotCount: number; lotCount: number; status: AuctionAdminStatus;
   lots: AuctionAdminLot[]; availableActions?: AuctionAvailableActions; createdAt?: string; updatedAt?: string;
 };
-export type AuctionInput = { title: string; slug: string; category?: AuctionAdminCategory; mode?: AuctionAdminMode; description?: string; coverImage?: string; regulationText?: string; paymentText?: string; deliveryText?: string; preBidStartsAt?: string; preBidEndsAt?: string; pauseHours?: number; startsAt: string; endsAt?: string; incrementCents?: number; secondaryIncrementCents?: number | null; extensionMinutes?: number; plannedLotCount?: number };
-export type AuctionLotInput = { number: number; sortOrder?: number; slug: string; title: string; category: AuctionAdminCategory; startingBidCents: number; incrementCents?: number | null; currentBidCents?: number; nextBidCents?: number; currentBidderName?: string; bidCount?: number; paymentDescription?: string; broadcastInstallmentText?: string | null; deliveryDescription?: string | null; details?: unknown; comments?: string[]; closesAt?: string; documentText?: string; youtubeUrl?: string; status?: AuctionLotAdminStatus; changeReason?: string };
+export type AuctionInput = { title: string; slug: string; category?: AuctionAdminCategory; mode?: AuctionAdminMode; description?: string; coverImage?: string; regulationText?: string; paymentText?: string; deliveryText?: string; defaultStartingBidCents?: number | null; preBidStartsAt?: string; preBidEndsAt?: string; pauseHours?: number; startsAt: string; endsAt?: string; incrementCents?: number; secondaryIncrementCents?: number | null; extensionMinutes?: number; plannedLotCount?: number };
+export type AuctionLotInput = { number: number; sortOrder?: number; slug: string; title: string; category: AuctionAdminCategory; startingBidCents?: number; incrementCents?: number | null; currentBidCents?: number; nextBidCents?: number; currentBidderName?: string; bidCount?: number; paymentDescription?: string; broadcastInstallmentText?: string | null; deliveryDescription?: string | null; details?: unknown; comments?: string[]; closesAt?: string; documentText?: string; youtubeUrl?: string; status?: AuctionLotAdminStatus; changeReason?: string };
 
 export type AuctionPlatformBanners = { desktopBannerUrl: string | null; mobileBannerUrl: string | null };

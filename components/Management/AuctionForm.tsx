@@ -38,6 +38,7 @@ type FormState = {
   regulationText: string;
   paymentText: string;
   deliveryText: string;
+  defaultStartingBidReais: string;
   startsAt: string;
   endsAt: string;
   preBidStartsAt: string;
@@ -58,6 +59,7 @@ const emptyState: FormState = {
   regulationText: "",
   paymentText: "",
   deliveryText: "",
+  defaultStartingBidReais: "",
   startsAt: "",
   endsAt: "",
   preBidStartsAt: "",
@@ -111,6 +113,7 @@ function getInitialState(initialData?: AuctionAdmin): FormState {
         regulationText: initialData.regulationText ?? "",
         paymentText: initialData.paymentText ?? "",
         deliveryText: initialData.deliveryText ?? "",
+        defaultStartingBidReais: cents(initialData.defaultStartingBidCents),
         startsAt: toDateTimeLocalBrt(initialData.startsAt),
         endsAt: toDateTimeLocalBrt(initialData.endsAt),
         preBidStartsAt: toDateTimeLocalBrt(initialData.preBidStartsAt),
@@ -177,6 +180,12 @@ export function AuctionForm({
       return;
     }
 
+    const defaultStartingBidCents = parseCents(form.defaultStartingBidReais);
+    if (form.defaultStartingBidReais.trim() &&
+        (defaultStartingBidCents === undefined || defaultStartingBidCents > 2147483647)) {
+      setNotice("Informe um valor padrão válido em reais.");
+      return;
+    }
     const startsAt = fromDateTimeLocalBrt(form.startsAt) ?? "";
     const startInstant = new Date(startsAt);
     const endsAt = fromDateTimeLocalBrt(form.endsAt);
@@ -210,7 +219,8 @@ export function AuctionForm({
         description: form.description.trim() || undefined,
         regulationText: form.regulationText.trim() || undefined,
         paymentText: form.paymentText.trim() || undefined,
-        deliveryText: form.deliveryText.trim() || undefined,
+        deliveryText: form.deliveryText.trim(),
+        defaultStartingBidCents: defaultStartingBidCents ?? null,
         startsAt,
         ...(form.mode === "TIMED" ? { endsAt } : {}),
         ...(form.mode === "SHOPPING"
@@ -378,9 +388,19 @@ export function AuctionForm({
                 </Field>
               </div>
             </section>
-            <section className="rounded-xl border bg-background"><div className="border-b px-5 py-4"><h2 className="font-semibold">Informações comerciais</h2></div><div className="grid gap-5 p-5 md:grid-cols-2"><Field label="Regulamento" id="auction-regulation"><textarea id="auction-regulation" value={form.regulationText} onChange={(event) => update("regulationText", event.target.value)} disabled={fieldDisabled} rows={5} className="management-field h-auto py-2" /></Field><div className="grid gap-5 sm:grid-cols-2 md:col-span-2"><Field label="Pagamento" id="auction-payment"><textarea id="auction-payment" value={form.paymentText} onChange={(event) => update("paymentText", event.target.value)} disabled={fieldDisabled} rows={4} className="management-field h-auto py-2" /></Field><Field label="Entrega" id="auction-delivery"><textarea id="auction-delivery" value={form.deliveryText} onChange={(event) => update("deliveryText", event.target.value)} disabled={fieldDisabled} rows={4} className="management-field h-auto py-2" /></Field></div></div></section>
+            <section className="rounded-xl border bg-background"><div className="border-b px-5 py-4"><h2 className="font-semibold">Informações comerciais</h2></div><div className="grid gap-5 p-5 md:grid-cols-2"><Field label="Regulamento" id="auction-regulation"><textarea id="auction-regulation" value={form.regulationText} onChange={(event) => update("regulationText", event.target.value)} disabled={fieldDisabled} rows={5} className="management-field h-auto py-2" /></Field><div className="grid gap-5 sm:grid-cols-2 md:col-span-2"><Field label="Pagamento" id="auction-payment"><textarea id="auction-payment" value={form.paymentText} onChange={(event) => update("paymentText", event.target.value)} disabled={fieldDisabled} rows={4} className="management-field h-auto py-2" /></Field><Field label="Frete e entrega padrão" id="auction-delivery"><textarea id="auction-delivery" value={form.deliveryText} onChange={(event) => update("deliveryText", event.target.value)} disabled={fieldDisabled} rows={4} className="management-field h-auto py-2" /></Field></div></div></section>
           </div>
         </details>
+
+        <section className="rounded-xl border bg-card p-5" aria-labelledby="auction-lot-defaults-title">
+          <h2 id="auction-lot-defaults-title" className="font-semibold">Valor padrão dos novos lotes</h2>
+          <div className="mt-3 max-w-sm">
+            <Field id="auction-default-starting-bid" label={form.mode === "SHOPPING" ? "Preço fixo padrão (R$)" : "Lance inicial padrão (R$)"}>
+              <input id="auction-default-starting-bid" inputMode="decimal" aria-describedby="auction-default-starting-bid-help" className="management-field" value={form.defaultStartingBidReais} onChange={(event) => update("defaultStartingBidReais", event.target.value)} disabled={fieldDisabled} />
+            </Field>
+            <p id="auction-default-starting-bid-help" className="mt-2 text-xs text-muted-foreground">Usado quando o valor do novo lote é deixado em branco.</p>
+          </div>
+        </section>
 
         <section className="rounded-xl border bg-card p-5" aria-labelledby="auction-banners-title">
           <h2 id="auction-banners-title" className="font-semibold">Banners da página do leilão</h2>

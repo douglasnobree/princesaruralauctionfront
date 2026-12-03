@@ -108,6 +108,7 @@ test("new Shopping lots inherit the auction end and allow editing it before savi
     let saved;
     const h = harness("components/Management/AuctionLotsPanel.tsx", "AuctionLotsPanel", {
       auctionId: auction.id, initialLots: [], mode: "TIMED", auctionEndsAt: auction.endsAt,
+      defaultStartingBidCents: 12500,
       capabilities: { canManageLots: true },
     }, { createAuctionLotAction: async (id, input) => { saved = input; return { success: true, data: { id: "lot-1", ...input } }; } });
     find(h.render(), (node) => node.type === "button" && React.Children.toArray(node.props.children).includes("Novo lote")).props.onClick();
@@ -120,6 +121,7 @@ test("new Shopping lots inherit the auction end and allow editing it before savi
     form.props.onSubmit({ preventDefault() {} });
     await h.settle();
     assert.equal(saved.closesAt, `${override ?? "2099-01-01T15:00"}:00-03:00`);
+    assert.equal(saved.startingBidCents, undefined);
   }
 });
 
