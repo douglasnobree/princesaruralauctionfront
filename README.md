@@ -65,6 +65,12 @@ análise, navegue da agenda até um lote e confira um `page_view` por página. E
 **Faça seu leilão**, prepare uma mensagem e confira que `whatsapp_contact_click`
 aparece somente quando abrir o WhatsApp, sem parâmetros com dados do formulário.
 
+## Uploads de imagens do PR Leilões
+
+O limite por imagem é 10 MiB. As Server Actions enviam uma imagem por requisição e o Next aceita até 12 MiB para acomodar o multipart.
+
+No Nginx, aplique `client_max_body_size 12m;` nos blocos `location` que encaminham os envios da gestão para `frontleiloes` e, se o frontend usa a URL pública da API, nos blocos da API para banners, cartazes e imagens de lotes. O limite do Nginx é de 1 MiB quando a diretiva não está configurada.
+
 ## SEO
 
 As páginas públicas têm canonical, títulos e descrições próprios, Open Graph,

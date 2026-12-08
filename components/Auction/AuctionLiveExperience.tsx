@@ -108,6 +108,7 @@ type AuctionLiveExperienceProps = {
   genealogyCatalogUrl?: string;
   catalogLots?: AuctionLot[];
   sandbox?: boolean;
+  previewPath?: string;
 };
 
 export function AuctionLiveExperience({
@@ -129,6 +130,7 @@ export function AuctionLiveExperience({
   genealogyCatalogUrl,
   catalogLots = [],
   sandbox = false,
+  previewPath,
 }: AuctionLiveExperienceProps) {
   const introDescription = getAuctionIntroDescription(description, regulationText);
   const engineStatus = initialSnapshot?.auction.status;
@@ -142,7 +144,7 @@ export function AuctionLiveExperience({
     : false;
   const isLiveRunning = mode === 'LIVE' && displayedStatus === 'RUNNING';
   const isLotCatalog =
-    mode !== 'LIVE' ||
+    mode !== 'LIVE' || Boolean(previewPath) ||
     (catalogLots.length > 0 &&
       (!initialSnapshot
         ? status === 'PRE_LAUNCH'
@@ -201,11 +203,7 @@ export function AuctionLiveExperience({
             <h1 className='mt-4 text-2xl font-bold tracking-tight sm:text-4xl'>
               {title}
             </h1>
-            {introDescription ? (
-              <p className='mt-3 max-w-3xl whitespace-pre-wrap text-sm leading-6 text-muted-foreground'>
-                {introDescription}
-              </p>
-            ) : null}
+            {introDescription ? <AuctionIntro description={introDescription} /> : null}
             <div className='mt-5 flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium text-muted-foreground'>
               {date ? (
                 <span className='inline-flex items-center gap-2'>
@@ -241,7 +239,9 @@ export function AuctionLiveExperience({
                 Lotes do leilão
               </h2>
               <p className='mt-1 max-w-3xl text-sm leading-6 text-muted-foreground'>
-                Consulte os lotes disponíveis, vendidos e não vendidos até o encerramento do leilão.
+                {previewPath
+                  ? 'Confira os lotes que estarão visíveis na página pública.'
+                  : 'Consulte os lotes disponíveis, vendidos e não vendidos até o encerramento do leilão.'}
               </p>
             </div>
             {visibleCatalogLots.length > 0 ? (
@@ -250,6 +250,7 @@ export function AuctionLiveExperience({
                   <AuctionLotCard
                     key={catalogLot.id}
                     lot={catalogLot}
+                    previewPath={previewPath}
                     engineLot={initialSnapshot?.lots.find(
                       (engineLot) =>
                         engineLot.externalId === catalogLot.id ||
@@ -314,6 +315,32 @@ export function AuctionLiveExperience({
           </details>
         ) : null}
       </div>
+    </div>
+  );
+}
+
+function AuctionIntro({ description }: { description: string }) {
+  const textClass = 'max-w-prose whitespace-pre-wrap break-words text-sm leading-6 text-muted-foreground';
+  const lines = description.split(/\r?\n/);
+  if (description.length <= 160 && lines.length <= 2) {
+    return <p className={`mt-3 ${textClass}`}>{description}</p>;
+  }
+
+  const summary = lines.filter((line) => line.trim()).slice(0, 2).join(' ').trim();
+  const excerpt = summary.length > 160
+    ? summary.slice(0, 160).replace(/\s+\S*$/, '') || summary.slice(0, 160)
+    : summary;
+
+  return (
+    <div className='mt-3 [&:has(details[open])>p]:hidden'>
+      <p className={`line-clamp-3 ${textClass}`}>{excerpt}…</p>
+      <details className='group'>
+        <summary className='min-h-11 w-fit cursor-pointer content-center rounded-sm text-sm font-semibold text-secondary focus-visible:outline-2 focus-visible:outline-ring'>
+          <span className='group-open:hidden'>Ver mais</span>
+          <span className='hidden group-open:inline'>Ver menos</span>
+        </summary>
+        <p className={textClass}>{description}</p>
+      </details>
     </div>
   );
 }

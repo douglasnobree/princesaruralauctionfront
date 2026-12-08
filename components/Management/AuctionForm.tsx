@@ -16,6 +16,7 @@ import {
   createAuctionAction,
   updateAuctionAction,
   saveAuctionBannerAction,
+  uploadAuctionCoverImageAction,
 } from "@/hooks/actions/auctionActions";
 import {
   fromDateTimeLocalBrt,
@@ -37,6 +38,7 @@ type FormState = {
   regulationText: string;
   paymentText: string;
   deliveryText: string;
+  defaultStartingBidReais: string;
   startsAt: string;
   endsAt: string;
   preBidStartsAt: string;
@@ -57,6 +59,7 @@ const emptyState: FormState = {
   regulationText: "",
   paymentText: "",
   deliveryText: "",
+  defaultStartingBidReais: "",
   startsAt: "",
   endsAt: "",
   preBidStartsAt: "",
@@ -110,6 +113,7 @@ function getInitialState(initialData?: AuctionAdmin): FormState {
         regulationText: initialData.regulationText ?? "",
         paymentText: initialData.paymentText ?? "",
         deliveryText: initialData.deliveryText ?? "",
+        defaultStartingBidReais: cents(initialData.defaultStartingBidCents),
         startsAt: toDateTimeLocalBrt(initialData.startsAt),
         endsAt: toDateTimeLocalBrt(initialData.endsAt),
         preBidStartsAt: toDateTimeLocalBrt(initialData.preBidStartsAt),
@@ -152,6 +156,8 @@ export function AuctionForm({
   const [form, setForm] = useState<FormState>(() => getInitialState(initialData));
   const [banners, setBanners] = useState<Partial<Record<"desktop" | "mobile", File | null>>>({});
   const [bannerUrls, setBannerUrls] = useState({ desktop: initialData?.desktopBannerUrl, mobile: initialData?.mobileBannerUrl });
+  const [poster, setPoster] = useState<File | null>();
+  const [posterUrl, setPosterUrl] = useState(initialData?.coverImageUrl ?? initialData?.coverImage);
   const [notice, setNotice] = useState<string | null>(null);
   const [invalidField, setInvalidField] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -207,6 +213,12 @@ export function AuctionForm({
       return;
     }
 
+    const defaultStartingBidCents = parseCents(form.defaultStartingBidReais);
+    if (form.defaultStartingBidReais.trim() &&
+        (defaultStartingBidCents === undefined || defaultStartingBidCents > 2147483647)) {
+      setNotice("Informe um valor padrão válido em reais.");
+      return;
+    }
     const startsAt = fromDateTimeLocalBrt(form.startsAt) ?? "";
     const startInstant = new Date(startsAt);
     const endsAt = fromDateTimeLocalBrt(form.endsAt);
@@ -239,7 +251,8 @@ export function AuctionForm({
         description: form.description.trim() || undefined,
         regulationText: form.regulationText.trim() || undefined,
         paymentText: form.paymentText.trim() || undefined,
-        deliveryText: form.deliveryText.trim() || undefined,
+        deliveryText: form.deliveryText.trim(),
+        defaultStartingBidCents: defaultStartingBidCents ?? null,
         startsAt,
         ...(form.mode === "TIMED" ? { endsAt } : {}),
         ...(form.mode === "SHOPPING"
@@ -263,6 +276,7 @@ export function AuctionForm({
           ? Number(form.plannedLotCount)
           : undefined,
       };
+      if (poster === null && savedId.current) input.coverImage = "";
       const result = savedId.current
         ? await updateAuctionAction(savedId.current, input)
         : await createAuctionAction(input);
@@ -271,6 +285,18 @@ export function AuctionForm({
         return;
       }
       savedId.current = result.data.id;
+      if (poster) {
+        const uploaded = await uploadAuctionCoverImageAction(result.data.id, poster);
+        if (!uploaded.success || !uploaded.data) {
+          setNotice(`Dados salvos, mas o cartaz não foi salvo. ${uploaded.error || "Salve novamente para tentar concluir."}`);
+          return;
+        }
+        setPosterUrl(uploaded.data.coverImageUrl ?? uploaded.data.coverImage);
+        setPoster(undefined);
+      } else if (poster === null) {
+        setPosterUrl(null);
+        setPoster(undefined);
+      }
       for (const device of ["desktop", "mobile"] as const) {
         if (banners[device] === undefined) continue;
         const bannerResult = await saveAuctionBannerAction(result.data.id, device, banners[device] ?? null);
@@ -392,15 +418,26 @@ export function AuctionForm({
           <summary className="cursor-pointer list-none px-5 py-4 font-semibold outline-none [&::-webkit-details-marker]:hidden focus-visible:ring-2 focus-visible:ring-ring">Descrição e informações comerciais <span className="float-right text-xs font-normal text-muted-foreground group-open:hidden">Abrir</span><span className="float-right hidden text-xs font-normal text-muted-foreground group-open:inline">Recolher</span></summary>
           <div className="space-y-5 border-t p-5">
             <Field label="Descrição do leilão" id="auction-description"><textarea id="auction-description" value={form.description} onChange={(event) => update("description", event.target.value)} disabled={fieldDisabled} rows={4} className="management-field h-auto py-2" /></Field>
-            <section className="rounded-xl border bg-background"><div className="border-b px-5 py-4"><h2 className="font-semibold">Informações comerciais</h2></div><div className="grid gap-5 p-5 md:grid-cols-2"><Field label="Regulamento" id="auction-regulation"><textarea id="auction-regulation" value={form.regulationText} onChange={(event) => update("regulationText", event.target.value)} disabled={fieldDisabled} rows={5} className="management-field h-auto py-2" /></Field><div className="grid gap-5 sm:grid-cols-2 md:col-span-2"><Field label="Pagamento" id="auction-payment"><textarea id="auction-payment" value={form.paymentText} onChange={(event) => update("paymentText", event.target.value)} disabled={fieldDisabled} rows={4} className="management-field h-auto py-2" /></Field><Field label="Entrega" id="auction-delivery"><textarea id="auction-delivery" value={form.deliveryText} onChange={(event) => update("deliveryText", event.target.value)} disabled={fieldDisabled} rows={4} className="management-field h-auto py-2" /></Field></div></div></section>
+            <section className="rounded-xl border bg-background"><div className="border-b px-5 py-4"><h2 className="font-semibold">Informações comerciais</h2></div><div className="grid gap-5 p-5 md:grid-cols-2"><Field label="Regulamento" id="auction-regulation"><textarea id="auction-regulation" value={form.regulationText} onChange={(event) => update("regulationText", event.target.value)} disabled={fieldDisabled} rows={5} className="management-field h-auto py-2" /></Field><div className="grid gap-5 sm:grid-cols-2 md:col-span-2"><Field label="Pagamento" id="auction-payment"><textarea id="auction-payment" value={form.paymentText} onChange={(event) => update("paymentText", event.target.value)} disabled={fieldDisabled} rows={4} className="management-field h-auto py-2" /></Field><Field label="Frete e entrega padrão" id="auction-delivery"><textarea id="auction-delivery" value={form.deliveryText} onChange={(event) => update("deliveryText", event.target.value)} disabled={fieldDisabled} rows={4} className="management-field h-auto py-2" /></Field></div></div></section>
           </div>
         </details>
 
+        <section className="rounded-xl border bg-card p-5" aria-labelledby="auction-lot-defaults-title">
+          <h2 id="auction-lot-defaults-title" className="font-semibold">Valor padrão dos novos lotes</h2>
+          <div className="mt-3 max-w-sm">
+            <Field id="auction-default-starting-bid" label={form.mode === "SHOPPING" ? "Preço fixo padrão (R$)" : "Lance inicial padrão (R$)"}>
+              <input id="auction-default-starting-bid" inputMode="decimal" aria-describedby="auction-default-starting-bid-help" className="management-field" value={form.defaultStartingBidReais} onChange={(event) => update("defaultStartingBidReais", event.target.value)} disabled={fieldDisabled} />
+            </Field>
+            <p id="auction-default-starting-bid-help" className="mt-2 text-xs text-muted-foreground">Usado quando o valor do novo lote é deixado em branco.</p>
+          </div>
+        </section>
+
         <section className="rounded-xl border bg-card p-5" aria-labelledby="auction-banners-title">
           <h2 id="auction-banners-title" className="font-semibold">Banners da página do leilão</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Os banners aparecem no topo da página e identificam o leilão na listagem. Sem banner para celular, será usada a imagem para desktop.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Os banners aparecem no topo da página. O cartaz identifica o leilão na agenda.</p>
           <div className="mt-5 grid gap-5 md:grid-cols-2">
             {(["desktop", "mobile"] as const).map((device) => <AuctionBannerField key={device} device={device} savedUrl={bannerUrls[device]} value={banners[device]} disabled={fieldDisabled} onChange={(file) => setBanners((current) => ({ ...current, [device]: file }))} />)}
+            <AuctionBannerField device="poster" savedUrl={posterUrl} value={poster} disabled={fieldDisabled} onChange={setPoster} />
           </div>
         </section>
 

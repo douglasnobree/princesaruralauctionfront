@@ -7,11 +7,12 @@ import type { Auction } from "@/lib/auctions/types";
 
 interface AuctionCardProps {
 	auction: Auction;
+	renderedAt: number;
 }
 
-function AuctionCardAction({ auction }: AuctionCardProps) {
+function AuctionCardAction({ auction, renderedAt }: AuctionCardProps) {
 	const startTime = new Date(auction.startsAt).getTime();
-	const daysUntilStart = (startTime - Date.now()) / (24 * 60 * 60 * 1000);
+	const daysUntilStart = (startTime - renderedAt) / (24 * 60 * 60 * 1000);
 	const withinLotRevealWindow = Number.isFinite(startTime) && daysUntilStart <= 10 && (daysUntilStart >= 0 || auction.status === "OPEN");
 	const canViewLots = auction.lots.length > 0 && withinLotRevealWindow;
 	return (
@@ -23,16 +24,16 @@ function AuctionCardAction({ auction }: AuctionCardProps) {
 	);
 }
 
-function AuctionCardContent({ auction }: AuctionCardProps) {
+function AuctionCardContent({ auction, renderedAt }: AuctionCardProps) {
 	return (
-		<div className="grid h-full grid-cols-[30%_minmax(0,1fr)] sm:grid-cols-[35%_minmax(0,1fr)]">
-			<div className="relative min-h-44 bg-muted">
+		<div className="grid h-full grid-rows-[auto_1fr] sm:grid-cols-[minmax(0,42%)_minmax(0,1fr)] sm:grid-rows-1">
+			<div className="relative aspect-[4/3] self-center bg-muted sm:aspect-auto sm:h-full sm:min-h-44">
 				<Image
-					src={auction.image}
+					src={auction.posterUrl || auction.mobileBannerUrl || auction.image}
 					alt={`Imagem do leilão ${auction.title}`}
 					fill
 					className="object-contain"
-					sizes="(min-width: 768px) 20vw, 30vw"
+					sizes="(min-width: 768px) 22vw, (min-width: 640px) 42vw, 100vw"
 				/>
 			</div>
 
@@ -61,14 +62,14 @@ function AuctionCardContent({ auction }: AuctionCardProps) {
 				</div>
 
 				<div className="mt-auto border-t pt-2">
-					<AuctionCardAction auction={auction} />
+					<AuctionCardAction auction={auction} renderedAt={renderedAt} />
 				</div>
 			</div>
 		</div>
 	);
 }
 
-export function AuctionCard({ auction }: AuctionCardProps) {
+export function AuctionCard({ auction, renderedAt }: AuctionCardProps) {
 	return (
 		<article className="pr-auction-card group overflow-hidden rounded-xl border border-border bg-card shadow-xs transition-shadow hover:shadow-md">
 			<Link
@@ -76,7 +77,7 @@ export function AuctionCard({ auction }: AuctionCardProps) {
 				className="block h-full outline-none focus-visible:ring-3 focus-visible:ring-ring"
 				aria-label={`Abrir o leilão ${auction.title}`}
 			>
-				<AuctionCardContent auction={auction} />
+				<AuctionCardContent auction={auction} renderedAt={renderedAt} />
 			</Link>
 		</article>
 	);

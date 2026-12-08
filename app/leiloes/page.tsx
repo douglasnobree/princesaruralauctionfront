@@ -32,6 +32,10 @@ export async function generateMetadata({ searchParams }: {
 	});
 }
 
+function getCatalogRenderTime() {
+	return Date.now();
+}
+
 export default async function LeiloesPage({
 	searchParams,
 }: {
@@ -51,6 +55,7 @@ export default async function LeiloesPage({
 			)
 		: filteredAuctions;
 	const featuredAuction = visibleAuctions[0];
+	const renderedAt = getCatalogRenderTime();
 	const listingTitle =
 		filter === "live" ? "Leilões ao vivo"
 			: filter === "shopping" ? "Shopping"
@@ -112,7 +117,7 @@ export default async function LeiloesPage({
 				{visibleAuctions.length > 0 ? (
 					<div className="grid gap-6 md:grid-cols-2">
 						{visibleAuctions.map((auction) => (
-							<AuctionCard key={auction.slug} auction={auction} />
+							<AuctionCard key={auction.slug} auction={auction} renderedAt={renderedAt} />
 						))}
 					</div>
 				) : (

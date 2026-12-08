@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import type { AuctionAdmin } from "@/types/auction-admin";
 
-export function DeleteAuctionButton({ auction, redirectOnDelete = false }: { auction: AuctionAdmin; redirectOnDelete?: boolean }) {
+export function DeleteAuctionButton({ auction, redirectOnDelete = false }: { auction: Pick<AuctionAdmin, "id" | "title">; redirectOnDelete?: boolean }) {
   const router = useRouter();
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);

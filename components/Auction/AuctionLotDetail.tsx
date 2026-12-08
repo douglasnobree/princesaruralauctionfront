@@ -9,6 +9,7 @@ import { AuctionLotInformationSections } from "@/components/Auction/AuctionLotIn
 import { AuctionLotMediaGallery } from "@/components/Auction/AuctionLotMediaGallery";
 import type { EngineAuctionSnapshot } from "@/lib/auctions/engine-types";
 import type { Auction, AuctionLot } from "@/lib/auctions/types";
+import { formatCents } from "@/lib/auctions/admin-utils";
 import { isPreBidOpen } from "@/lib/auctions/bid-window";
 
 interface AuctionLotDetailProps {
@@ -17,6 +18,7 @@ interface AuctionLotDetailProps {
 	previousLot?: AuctionLot;
 	nextLot?: AuctionLot;
 	engineSnapshot?: EngineAuctionSnapshot;
+	previewPath?: string;
 }
 
 function getLotStatusLabel(status: string, mode?: Auction["mode"], live = false, preBid = false) {
@@ -40,19 +42,18 @@ export function AuctionLotDetail({
 	previousLot,
 	nextLot,
 	engineSnapshot,
+	previewPath,
 }: AuctionLotDetailProps) {
-	const previousLotHref =
-		previousLot && `/leiloes/${auction.slug}/lotes/${previousLot.slug}`;
-	const nextLotHref =
-		nextLot && `/leiloes/${auction.slug}/lotes/${nextLot.slug}`;
+	const auctionHref = previewPath ?? `/leiloes/${auction.slug}`;
+	const previousLotHref = previousLot && `${auctionHref}/lotes/${encodeURIComponent(previousLot.slug)}`;
+	const nextLotHref = nextLot && `${auctionHref}/lotes/${encodeURIComponent(nextLot.slug)}`;
 	const engineLot = engineSnapshot?.lots.find(
 		(item) => item.externalId === lot.id || item.externalId === lot.slug || item.id === lot.id,
 	);
 	const displayedLotStatus = engineLot?.status ?? lot.status;
 	const isShopping = auction.mode === "SHOPPING";
-	const engineNow = engineSnapshot ? Date.parse(engineSnapshot.serverTime) : Date.now();
 	const isLive = engineSnapshot?.auction.status === "RUNNING";
-	const isPreBid = engineSnapshot ? isPreBidOpen(engineSnapshot.auction, engineNow) : false;
+	const isPreBid = engineSnapshot ? isPreBidOpen(engineSnapshot.auction, Date.parse(engineSnapshot.serverTime)) : false;
 
 	return (
 		<div className="bg-muted/40 py-6 sm:py-10">
@@ -61,6 +62,7 @@ export function AuctionLotDetail({
 					aria-label="Navegação estrutural"
 					className="mb-5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground"
 				>
+					{!previewPath ? <>
 					<Link href="/" className="inline-flex min-h-11 items-center hover:text-secondary">
 						Início
 					</Link>
@@ -69,8 +71,9 @@ export function AuctionLotDetail({
 						Leilões
 					</Link>
 					<ChevronRight className="size-4" />
+					</> : null}
 					<Link
-						href={`/leiloes/${auction.slug}`}
+						href={auctionHref}
 						className="inline-flex min-h-11 items-center hover:text-secondary"
 					>
 						{auction.title}
@@ -111,7 +114,11 @@ export function AuctionLotDetail({
 						<div className="space-y-5 p-4 sm:p-6">
 							<h1 className="text-2xl font-bold leading-[1.2]">{lot.title}</h1>
 
-							{engineSnapshot && engineLot ? (
+							{previewPath ? (
+								<p className="rounded-lg bg-muted px-3 py-3 font-semibold">
+									{isShopping ? "Preço fixo" : "Lance inicial"}: {formatCents(lot.startingBidCents)}
+								</p>
+							) : engineSnapshot && engineLot ? (
 								<AuctionLotBidPanel
 									initialSnapshot={engineSnapshot}
 									lotExternalId={engineLot.externalId}
@@ -195,7 +202,7 @@ export function AuctionLotDetail({
 
 				</div>
 
-				{!engineSnapshot ? <section className="mt-7 rounded-2xl border border-dashed bg-card p-6"><p className="font-semibold">{isShopping ? "Acompanhamento da compra" : "Acompanhamento de lances"}</p><p className="mt-1 text-sm leading-6 text-muted-foreground">Este lote ainda não está publicado no motor de leilões. Assim que a publicação for concluída, os valores e {isShopping ? "a compra" : "o formulário de lances"} aparecerão nesta página.</p></section> : null}
+				{!previewPath && !engineSnapshot ? <section className="mt-7 rounded-2xl border border-dashed bg-card p-6"><p className="font-semibold">{isShopping ? "Acompanhamento da compra" : "Acompanhamento de lances"}</p><p className="mt-1 text-sm leading-6 text-muted-foreground">Este lote ainda não está publicado no motor de leilões. Assim que a publicação for concluída, os valores e {isShopping ? "a compra" : "o formulário de lances"} aparecerão nesta página.</p></section> : null}
 			</div>
 		</div>
 	);

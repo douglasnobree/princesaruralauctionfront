@@ -168,6 +168,11 @@ export function AuctionList({
               Novo leilão
             </Link>
           ) : null}
+          {capabilities.canDelete ? (
+            <Link href="/admin/leiloes/excluidos" className="inline-flex min-h-10 items-center rounded-md border bg-background px-4 text-sm font-semibold hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">
+              Leilões excluídos
+            </Link>
+          ) : null}
           <Link
             href="/admin/leiloes/sandbox"
             className="inline-flex min-h-10 items-center justify-center gap-2 rounded-md border bg-background px-4 text-sm font-semibold outline-none transition-[background-color,scale] duration-150 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.96]"
