@@ -108,6 +108,7 @@ export function AuctionLotInformationSections({
 					</div>
 					<a
 						href={whatsappUrl}
+						data-ga-lot-whatsapp
 						target="_blank"
 						rel="noopener noreferrer"
 						className="mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-lg border border-secondary px-5 py-3 text-sm font-semibold text-secondary outline-none transition-[background-color,color,box-shadow] hover:bg-secondary hover:text-secondary-foreground focus-visible:ring-3 focus-visible:ring-ring sm:max-w-sm"

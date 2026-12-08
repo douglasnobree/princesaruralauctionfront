@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { AuctionLotDetail } from "@/components/Auction/AuctionLotDetail";
+import { LotView } from "@/components/Analytics/LotView";
 import { getPublicLotPage } from "@/lib/auctions/public-page";
 import { auctionPath, lotDescription, lotPath, publicPageMetadata } from "@/lib/seo";
 import { breadcrumbStructuredData, lotStructuredData } from "@/lib/seo/structured-data";
@@ -32,6 +33,7 @@ export default async function AuctionLotPage({
 
 	return (
 		<>
+		<LotView auctionSlug={auction.slug} lotSlug={lot.slug} />
 		<JsonLd data={lotStructuredData(auction, lot)} />
 		<JsonLd data={breadcrumbStructuredData([
 			{ name: "Leilões", path: "/leiloes" },

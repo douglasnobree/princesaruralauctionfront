@@ -1,6 +1,7 @@
 "use client";
 
 import { detectAcquisitionSource } from "@/lib/auctions/acquisition-sources";
+import { trackLotClick } from "@/lib/analytics/lot-events";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -654,7 +655,7 @@ export function AuctionLotBidPanel({
 				) : visitor === "guest" && purchaseContact ? (
 					<>
 						<Button asChild className="h-11 w-full">
-							<Link ref={buyLink} href={purchaseContact.signupHref}>Comprar</Link>
+							<Link ref={buyLink} href={purchaseContact.signupHref} onClick={() => trackLotClick("lot_buy_click", "purchase_panel")}>Comprar</Link>
 						</Button>
 						<ShoppingSignupDialog
 							lotLabel={`Lote ${String(lot.lotNumber).padStart(2, "0")} · ${lot.title}`}
@@ -678,7 +679,7 @@ export function AuctionLotBidPanel({
 								? "A confirmação marca este lote como vendido. A equipe entrará em contato para combinar o pagamento."
 								: "Para seguir com a compra, solicite a habilitação do seu cadastro."}
 						</p>
-						<Button type="button" className="h-11 w-full" disabled={busy} onClick={() => shoppingPurchaseOpen ? setPurchaseDialogOpen(true) : void requireRegistration()}>
+						<Button type="button" className="h-11 w-full" disabled={busy} onClick={() => { trackLotClick("lot_buy_click", "purchase_panel"); if (shoppingPurchaseOpen) setPurchaseDialogOpen(true); else void requireRegistration(); }}>
 							Comprar
 						</Button>
 					</>

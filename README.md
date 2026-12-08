@@ -65,6 +65,36 @@ análise, navegue da agenda até um lote e confira um `page_view` por página. E
 **Faça seu leilão**, prepare uma mensagem e confira que `whatsapp_contact_click`
 aparece somente quando abrir o WhatsApp, sem parâmetros com dados do formulário.
 
+### Comportamento e cadastro por lote
+
+| Evento | Quando ocorre | `placement` |
+| --- | --- | --- |
+| `lot_view` | Abre o detalhe de um lote público. Voltar ao lote conta como outra visita. | `lot_detail` |
+| `lot_buy_click` | O botão de compra habilitado abre a confirmação no detalhe do lote. | `purchase_panel` |
+| `lot_whatsapp_click` | Abre o WhatsApp pelo contato no detalhe do lote. | `lot_contact` |
+| `lot_registration_start` | Abre o cadastro por e-mail com retorno ao último lote público visto na aba. | `registration_form` |
+| `sign_up` | A API confirma a criação da conta por e-mail, mesmo se o login automático falhar. | `registration_form` |
+
+Os quatro eventos de lote incluem `auction_slug` e `lot_slug`. O evento
+`sign_up` inclui `method=email` e recebe os slugs quando o retorno corresponde
+ao último lote público visto na aba. A coleta exige consentimento e usa a URL da
+página sem parâmetros nem fragmentos nos eventos acima. O formulário de cadastro
+não dispara `page_view`.
+
+No GA4, registre `auction_slug`, `lot_slug` e `placement` como dimensões
+personalizadas no escopo de evento. Para o ranking, agrupe por leilão e lote e
+compare visualizações com cliques de compra ou de contato. O funil de cadastro por
+lote usa `lot_view → lot_registration_start → sign_up`. O fluxo de compra pode
+reutilizar `trackLotClick("lot_buy_click", "purchase_panel")` no ponto que abre a
+confirmação. Para um novo local de exibição, adicione seu `placement` tipado ao
+mesmo helper e registre uma vez no CTA que inicia a compra.
+
+O login com Google ainda precisa confirmar explicitamente se criou uma conta ou
+vinculou uma já existente antes de emitir `sign_up`. O motor registra a venda
+operacional e o `settlementId`, com pagamento combinado depois. Um futuro
+`purchase` deve partir de uma confirmação de pagamento e reutilizar o mesmo
+identificador de transação em reenvios.
+
 ## Uploads de imagens do PR Leilões
 
 O limite por imagem é 10 MiB. As Server Actions enviam uma imagem por requisição e o Next aceita até 12 MiB para acomodar o multipart.

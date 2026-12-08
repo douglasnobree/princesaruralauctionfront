@@ -3,12 +3,19 @@
 import { Eye, EyeOff, FileText, Gavel, LoaderCircle, Mail, Phone, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { loginAuctionAction } from "@/hooks/actions/auctionLoginActions";
 import {
   registerAuctionAccountAction,
   type AuctionRegistrationInput,
 } from "@/hooks/actions/auctionRegistrationActions";
+import {
+  getAnalyticsRoute,
+  getServerAnalyticsRoute,
+  subscribeToAnalyticsRoute,
+  trackEmailSignUp,
+  trackLotRegistrationStart,
+} from "@/lib/analytics/lot-events";
 
 type AccountType = "PERSON" | "COMPANY";
 
@@ -98,6 +105,11 @@ export function AuctionRegisterForm({
   const [accountCreated, setAccountCreated] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
   const errorSummaryRef = useRef<HTMLDivElement>(null);
+  const analyticsRoute = useSyncExternalStore(subscribeToAnalyticsRoute, getAnalyticsRoute, getServerAnalyticsRoute);
+
+  useEffect(() => {
+    if (analyticsRoute === "/cadastro") trackLotRegistrationStart(returnTo);
+  }, [analyticsRoute, returnTo]);
 
   function update<K extends keyof FormValues>(field: K, value: FormValues[K]) {
     setValues((current) => ({ ...current, [field]: value }));
@@ -131,6 +143,7 @@ export function AuctionRegisterForm({
         return;
       }
 
+      trackEmailSignUp(returnTo);
       const loginResult = await loginAuctionAction({
         login: values.email,
         loginType: "email",

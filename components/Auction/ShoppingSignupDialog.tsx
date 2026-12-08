@@ -4,6 +4,7 @@ import type { RefObject } from "react";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { trackLotClick } from "@/lib/analytics/lot-events";
 import {
   Dialog,
   DialogContent,
@@ -101,7 +102,7 @@ export function ShoppingSignupDialog({
             <Link href={signupHref} onClick={dismiss}>Criar cadastro</Link>
           </Button>
           <Button asChild variant="outline" className="min-h-12">
-            <a href={whatsappHref} target="_blank" rel="noopener noreferrer" onClick={dismiss}>
+            <a href={whatsappHref} target="_blank" rel="noopener noreferrer" onClick={() => { trackLotClick("lot_whatsapp_click", "lot_contact"); dismiss(); }}>
               Falar no WhatsApp
             </a>
           </Button>
