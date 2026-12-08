@@ -138,10 +138,10 @@ test("shopping uses one purchase CTA and preserves the signed-in eligibility che
 	const panel = await read("components/Auction/AuctionLotBidPanel.tsx");
 	const shopping = panel.split('visitor === "guest" && purchaseContact')[1].split("handlePrimaryBid")[0];
 
-	assert.match(shopping, /href=\{purchaseContact.signupHref\}>Comprar<\/Link>/);
+	assert.match(shopping, /href=\{purchaseContact\.signupHref\} onClick=\{\(\) => trackLotClick\("lot_buy_click", "purchase_panel"\)\}>Comprar<\/Link>/);
 	assert.match(shopping, /Aguardando validação manual\. Você poderá comprar assim que for habilitado/);
 	assert.match(shopping, /Sua participação não está habilitada/);
-	assert.match(shopping, /shoppingPurchaseOpen \? setPurchaseDialogOpen\(true\) : void requireRegistration\(\)/);
+	assert.match(shopping, /trackLotClick\("lot_buy_click", "purchase_panel"\); if \(shoppingPurchaseOpen\) setPurchaseDialogOpen\(true\); else void requireRegistration\(\)/);
 	assert.doesNotMatch(shopping, />Solicitar habilitação</);
 	assert.match(panel, /if \(!shoppingPurchaseOpen\) return;/);
 	assert.match(panel, /buyMarketLotAction\(snapshot.auction.externalId, lot.externalId, idempotencyKey\)/);
