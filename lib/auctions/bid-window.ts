@@ -1,6 +1,7 @@
 import type { EngineAuctionSnapshot } from '@/lib/auctions/engine-types';
 
 type EngineAuction = EngineAuctionSnapshot['auction'];
+type EngineLot = EngineAuctionSnapshot['lots'][number];
 
 export function hasConfiguredPreBid(auction: EngineAuction): boolean {
   return (
@@ -93,4 +94,15 @@ export function isShoppingPurchaseOpen(
   const start = new Date(auction.startsAt).getTime();
   const end = new Date(auction.endsAt).getTime();
   return nowMs >= start && nowMs < end;
+}
+
+export function isShoppingLotAvailable(
+  auction: EngineAuction,
+  lot: EngineLot | undefined,
+  nowMs: number,
+): boolean {
+  if (!lot || lot.status !== 'OPEN' || !isShoppingPurchaseOpen(auction, nowMs)) return false;
+  const price = lot.fixedPriceCents ?? lot.startingBidCents;
+  return /^\d+$/.test(price) && BigInt(price) > BigInt(0) &&
+    (lot.availableQuantity ?? 1) > 0 && lot.currentPriceCents === null && lot.currentBidderAlias === null;
 }

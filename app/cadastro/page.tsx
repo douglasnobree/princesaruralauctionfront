@@ -3,6 +3,7 @@ import Link from "next/link";
 import { AuctionRegisterForm } from "@/components/Auth/AuctionRegisterForm";
 import { getMarketplaceUrl } from "@/lib/config/urls";
 import { AuctionAuthLayout } from "@/components/Auth/AuctionAuthLayout";
+import { getSafeAuctionReturnTo, isLotPurchaseSignup } from "@/lib/auth/return-to";
 
 export const metadata: Metadata = {
   title: "Criar conta",
@@ -13,10 +14,11 @@ export const metadata: Metadata = {
 export default async function AuctionRegisterPage({
   searchParams,
 }: {
-  searchParams: Promise<{ returnTo?: string }>;
+  searchParams: Promise<{ returnTo?: string | string[]; intent?: string | string[] }>;
 }) {
-  const { returnTo } = await searchParams;
-  const safeReturnTo = returnTo?.startsWith("/") && !returnTo.startsWith("//") ? returnTo : "/leiloes";
+  const { returnTo, intent } = await searchParams;
+  const safeReturnTo = getSafeAuctionReturnTo(returnTo);
+  const isPurchase = isLotPurchaseSignup(intent, safeReturnTo);
 
   return (
     <AuctionAuthLayout registration>
@@ -25,7 +27,9 @@ export default async function AuctionRegisterPage({
             Criar sua conta
           </h1>
           <p className="mt-2 max-w-[62ch] text-sm leading-6 text-slate-600 sm:text-base">
-            Preencha seus dados para acompanhar lotes, habilitar sua participação e enviar lances.
+            {isPurchase
+              ? "Crie seu cadastro para seguir com a compra deste lote. Nossa equipe pode entrar em contato para orientar os próximos passos."
+              : "Preencha seus dados para acompanhar lotes, habilitar sua participação e enviar lances."}
           </p>
         </header>
 

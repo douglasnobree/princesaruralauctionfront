@@ -134,16 +134,17 @@ test("registration enables WhatsApp updates by default and keeps per-auction rev
 	assert.match(actions, /whatsappOptIn = true/);
 });
 
-test("shopping lot exposes habilitation before immediate purchase", async () => {
+test("shopping uses one purchase CTA and preserves the signed-in eligibility checks", async () => {
 	const panel = await read("components/Auction/AuctionLotBidPanel.tsx");
+	const shopping = panel.split('visitor === "guest" && purchaseContact')[1].split("handlePrimaryBid")[0];
 
-	assert.match(panel, /Solicite a habilitação do seu cadastro para ficar apto a confirmar a compra/);
-	assert.match(panel, /Solicitar habilitação/);
-	assert.match(panel, /Aguardando validação manual\. Você poderá comprar assim que for habilitado/);
-	assert.match(panel, /Seu cadastro está habilitado\. A confirmação marca este lote como vendido/);
-	assert.match(panel, /setRegistrationDialogOpen\(true\)/);
-	assert.match(panel, /Comprar agora por/);
-	assert.match(panel, /SHOPPING_ALREADY_SOLD|Não foi possível concluir a compra deste lote/);
+	assert.match(shopping, /href=\{purchaseContact.signupHref\}>Comprar<\/Link>/);
+	assert.match(shopping, /Aguardando validação manual\. Você poderá comprar assim que for habilitado/);
+	assert.match(shopping, /Sua participação não está habilitada/);
+	assert.match(shopping, /shoppingPurchaseOpen \? setPurchaseDialogOpen\(true\) : void requireRegistration\(\)/);
+	assert.doesNotMatch(shopping, />Solicitar habilitação</);
+	assert.match(panel, /if \(!shoppingPurchaseOpen\) return;/);
+	assert.match(panel, /buyMarketLotAction\(snapshot.auction.externalId, lot.externalId, idempotencyKey\)/);
 });
 
 test("non-live auctions always use the lot catalog, regardless of execution status", async () => {

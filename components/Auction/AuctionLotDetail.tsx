@@ -11,6 +11,8 @@ import type { EngineAuctionSnapshot } from "@/lib/auctions/engine-types";
 import type { Auction, AuctionLot } from "@/lib/auctions/types";
 import { formatCents } from "@/lib/auctions/admin-utils";
 import { isPreBidOpen } from "@/lib/auctions/bid-window";
+import { getAuctionEnquiryUrl } from "@/lib/auction-enquiries";
+import { lotPath } from "@/lib/seo";
 
 interface AuctionLotDetailProps {
 	auction: Auction;
@@ -52,6 +54,10 @@ export function AuctionLotDetail({
 	);
 	const displayedLotStatus = engineLot?.status ?? lot.status;
 	const isShopping = auction.mode === "SHOPPING";
+	const purchaseContact = isShopping && !previewPath ? {
+		signupHref: `/cadastro?intent=comprar&returnTo=${encodeURIComponent(lotPath(auction.slug, lot.slug))}`,
+		whatsappHref: getAuctionEnquiryUrl(`Olá! Tenho interesse em comprar o lote ${String(lot.number).padStart(2, "0")} - ${lot.title}, do leilão ${auction.title}.`),
+	} : undefined;
 	const isLive = engineSnapshot?.auction.status === "RUNNING";
 	const isPreBid = engineSnapshot ? isPreBidOpen(engineSnapshot.auction, Date.parse(engineSnapshot.serverTime)) : false;
 
@@ -120,10 +126,11 @@ export function AuctionLotDetail({
 								</p>
 							) : engineSnapshot && engineLot ? (
 								<AuctionLotBidPanel
+									key={lot.id}
 									initialSnapshot={engineSnapshot}
 									lotExternalId={engineLot.externalId}
 									catalogClosesAt={lot.closesAt}
-									catalogFixedPriceCents={isShopping ? lot.startingBidCents : null}
+									purchaseContact={purchaseContact}
 								/>
 							) : (
 								<div className="rounded-lg border border-dashed bg-muted/40 px-3 py-3 text-sm text-muted-foreground">

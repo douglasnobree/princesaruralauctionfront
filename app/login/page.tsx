@@ -3,6 +3,7 @@ import Link from "next/link";
 import { AuctionLoginForm } from "@/components/Auth/AuctionLoginForm";
 import { GoogleLoginButton } from "@/components/GoogleLoginButton";
 import { AuctionAuthLayout } from "@/components/Auth/AuctionAuthLayout";
+import { getSafeAuctionReturnTo } from "@/lib/auth/return-to";
 
 export const metadata: Metadata = {
   title: "Entrar",
@@ -10,9 +11,9 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default async function AuctionLoginPage({ searchParams }: { searchParams: Promise<{ returnTo?: string; googleError?: string }> }) {
+export default async function AuctionLoginPage({ searchParams }: { searchParams: Promise<{ returnTo?: string | string[]; googleError?: string }> }) {
   const { returnTo, googleError } = await searchParams;
-  const safeReturnTo = returnTo?.startsWith("/") && !returnTo.startsWith("//") ? returnTo : "/leiloes";
+  const safeReturnTo = getSafeAuctionReturnTo(returnTo);
   return (
     <AuctionAuthLayout>
         <header className="mb-8">

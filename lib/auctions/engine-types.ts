@@ -9,6 +9,7 @@ export type EngineLot = {
   secondaryIncrementCents?: string | null;
   currentIncrementCents?: string;
   fixedPriceCents: string | null;
+  availableQuantity?: number;
   currentPriceCents: string | null;
   nextBidCents: string;
   currentBidderAlias: string | null;

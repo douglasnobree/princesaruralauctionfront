@@ -7,7 +7,7 @@ const source = readFileSync(new URL("../lib/auctions/bid-window.ts", import.meta
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
 const loaded = { exports: {} };
 new Function("module", "exports", compiled)(loaded, loaded.exports);
-const { auctionAcceptsBids, isPreBidOpen, isPreBidClosed, isShoppingPurchaseOpen } = loaded.exports;
+const { auctionAcceptsBids, isPreBidOpen, isPreBidClosed, isShoppingPurchaseOpen, isShoppingLotAvailable } = loaded.exports;
 
 const auction = {
   mode: "LIVE",
@@ -45,4 +45,22 @@ test("timed and shopping auctions retain their scheduled start boundaries", () =
   assert.equal(auctionAcceptsBids({ ...auction, mode: "TIMED" }, now), false);
   assert.equal(auctionAcceptsBids({ ...auction, mode: "TIMED" }, instant(auction.startsAt)), true);
   assert.equal(isShoppingPurchaseOpen({ ...auction, mode: "SHOPPING", endsAt: "2026-10-13T16:00:00Z" }, now), false);
+});
+
+test("shopping purchase requires an open, priced, unsold lot in the purchase window", () => {
+  const market = { ...auction, mode: "SHOPPING", endsAt: "2026-10-13T16:00:00Z" };
+  const now = instant("2026-10-13T15:00:00Z");
+  const lot = { status: "OPEN", availableQuantity: 1, fixedPriceCents: "75000", startingBidCents: "10000", currentPriceCents: null, currentBidderAlias: null };
+
+  assert.equal(isShoppingLotAvailable(market, lot, now), true);
+  assert.equal(isShoppingLotAvailable(market, { ...lot, fixedPriceCents: null, availableQuantity: undefined }, now), true);
+  for (const state of [
+    { status: "SOLD" }, { status: "PAUSED" }, { availableQuantity: 0 },
+    { fixedPriceCents: "0" }, { fixedPriceCents: "invalid" },
+    { currentBidderAlias: "Participante" }, { currentPriceCents: "75000" },
+  ]) {
+    assert.equal(isShoppingLotAvailable(market, { ...lot, ...state }, now), false);
+  }
+  assert.equal(isShoppingLotAvailable(market, lot, instant(market.endsAt)), false);
+  assert.equal(isShoppingLotAvailable(auction, lot, now), false);
 });

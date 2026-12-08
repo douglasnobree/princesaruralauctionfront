@@ -3,6 +3,7 @@
 import { detectAcquisitionSource } from "@/lib/auctions/acquisition-sources";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import {
 	Bell,
 	ChevronDown,
@@ -28,7 +29,9 @@ import {
 	buyMarketLotAction,
 	setProxyBidAction,
 } from "@/hooks/actions/auctionEngineActions";
+import { getShoppingLotRegistrationAction } from "@/hooks/actions/auctionShoppingActions";
 import { ShoppingPurchaseDialog } from "@/components/Auction/ShoppingPurchaseDialog";
+import { ShoppingSignupDialog } from "@/components/Auction/ShoppingSignupDialog";
 import {
 	Dialog,
 	DialogContent,
@@ -46,7 +49,7 @@ import type {
 import {
 	getEngineQuickBidOptions,
 } from "@/lib/auctions/engine-formatters";
-import { auctionAcceptsBids, isPreBidClosed, isPreBidOpen, isShoppingPurchaseOpen as isShoppingPurchaseWindowOpen } from "@/lib/auctions/bid-window";
+import { auctionAcceptsBids, isPreBidClosed, isPreBidOpen, isShoppingLotAvailable } from "@/lib/auctions/bid-window";
 import { isAuctionAuthenticationError } from "@/lib/auctions/auth";
 import { getBidderDisplayName, getWinnerDisplayName, mergeKnownBidderNames } from "@/lib/auctions/bidder-display";
 
@@ -170,12 +173,12 @@ export function AuctionLotBidPanel({
 	initialSnapshot,
 	lotExternalId,
 	catalogClosesAt,
-	catalogFixedPriceCents,
+	purchaseContact,
 }: {
 	initialSnapshot: EngineAuctionSnapshot;
 	lotExternalId: string;
 	catalogClosesAt?: string | null;
-	catalogFixedPriceCents?: number | string | null;
+	purchaseContact?: { signupHref: string; whatsappHref: string };
 }) {
 	const [snapshot, setSnapshot] = useState(initialSnapshot);
 	const snapshotRef = useRef(initialSnapshot);
@@ -187,6 +190,8 @@ export function AuctionLotBidPanel({
 	const [busy, setBusy] = useState(false);
 	const [pending, setPending] = useState<"quick" | "custom" | "proxy" | "reserve" | null>(null);
 	const [registration, setRegistration] = useState<RegistrationState>("checking");
+	const [visitor, setVisitor] = useState<"checking" | "guest" | "signed-in" | "unknown">("checking");
+	const buyLink = useRef<HTMLAnchorElement>(null);
 	const [proxyMaxBidCents, setProxyMaxBidCents] = useState<string | null>(null);
 	const [feedback, setFeedback] = useState<PanelFeedback | null>(null);
 	const [lastSync, setLastSync] = useState<Date | null>(null);
@@ -260,7 +265,7 @@ export function AuctionLotBidPanel({
 			if (requestId === bidHistoryRequestId.current) setBidHistoryLoading(false);
 		}
 	};
-	const fixedPriceCents = lot?.fixedPriceCents ?? (catalogFixedPriceCents == null ? null : String(catalogFixedPriceCents));
+	const fixedPriceCents = lot?.fixedPriceCents ?? (isShopping ? lot?.startingBidCents ?? null : null);
 	const quickBidOptions = lot ? getEngineQuickBidOptions(lot) : [];
 	const quickBids = quickBidOptions.map((option) => option.value);
 	const effectiveSelectedBidValue = selectedBidValue !== "custom" && !quickBids.includes(selectedBidValue) ? quickBids[0] ?? "custom" : selectedBidValue;
@@ -272,14 +277,19 @@ export function AuctionLotBidPanel({
 
 	useEffect(() => {
 		let active = true;
-		void getAuctionRegistrationAction(snapshot.auction.externalId).then((result) => {
+		async function checkRegistration() {
+			const { registration: result, visitor } = isShopping
+				? await getShoppingLotRegistrationAction(snapshot.auction.externalId)
+				: { registration: await getAuctionRegistrationAction(snapshot.auction.externalId), visitor: null };
 			if (!active) return;
+			if (visitor) setVisitor(visitor);
 			setRegistration(result.success ? registrationState(result.data?.status, result.data?.globallyEnabled) : "available");
-		});
+		}
+		void checkRegistration();
 		return () => {
 			active = false;
 		};
-	}, [snapshot.auction.externalId]);
+	}, [isShopping, snapshot.auction.externalId]);
 
 	useEffect(() => {
 		if (registration !== "pending") return;
@@ -318,8 +328,9 @@ export function AuctionLotBidPanel({
 		const connect = async () => {
 			if (stopped) return;
 			const ticket = await issueRealtimeTicketAction(snapshot.auction.externalId);
+			if (stopped) return;
 			if (!ticket.success || !ticket.data) {
-				if (isAuctionAuthenticationError(ticket.errorCode)) setLoginDialogOpen(true);
+				if (!isShopping && isAuctionAuthenticationError(ticket.errorCode)) setLoginDialogOpen(true);
 				return;
 			}
 			const wsBase = process.env.NEXT_PUBLIC_AUCTION_ENGINE_WS_URL || "ws://localhost:4100/ws";
@@ -351,7 +362,7 @@ export function AuctionLotBidPanel({
 			if (retryTimer) clearTimeout(retryTimer);
 			socket?.close();
 		};
-	}, [applySnapshot, snapshot.auction.externalId]);
+	}, [applySnapshot, isShopping, snapshot.auction.externalId]);
 
 	useEffect(() => {
 		if (
@@ -382,7 +393,8 @@ export function AuctionLotBidPanel({
 
 	const isLotClosed = ["SOLD", "UNSOLD", "CLOSED", "CANCELLED"].includes(lot.status);
 	const bidWindowOpen = auctionAcceptsBids(snapshot.auction, nowMs) && lot.status === "OPEN";
-	const shoppingPurchaseOpen = isShopping && registration === "approved" && isShoppingPurchaseWindowOpen(snapshot.auction, nowMs) && lot.status === "OPEN" && fixedPriceCents !== null;
+	const shoppingLotAvailable = isShoppingLotAvailable(snapshot.auction, lot, nowMs);
+	const shoppingPurchaseOpen = shoppingLotAvailable && registration === "approved" && visitor === "signed-in";
 	const isOpeningPause = !isShopping && snapshot.auction.status === "SCHEDULED" && isPreBidClosed(snapshot.auction, nowMs) && Boolean(snapshot.auction.startsAt) && nowMs < new Date(snapshot.auction.startsAt as string).getTime();
 	const bidderName = lot.status === "SOLD" ? getWinnerDisplayName(lot) : getBidderDisplayName(lot);
 	const leaderHistoryBidId = lot.currentBidderAlias
@@ -495,6 +507,7 @@ export function AuctionLotBidPanel({
 		const result = await buyMarketLotAction(snapshot.auction.externalId, lot.externalId, idempotencyKey);
 		if (!result.success && isAuctionAuthenticationError(result.errorCode)) {
 			setFeedback(null);
+			setPurchaseDialogOpen(false);
 			setLoginDialogOpen(true);
 		} else if (result.success && result.data) {
 			applySnapshot(updateLotFromMarketPurchase(snapshotRef.current, result.data));
@@ -636,11 +649,40 @@ export function AuctionLotBidPanel({
 				<p className="mt-1">A etapa de pré-leilão foi encerrada. Os lances serão liberados no início da etapa principal.</p>
 			</div> : isShopping ? <div className="space-y-3 rounded-xl border border-primary/20 bg-primary/5 p-4">
 				<p className="text-xs font-semibold uppercase tracking-[0.12em] text-primary">Compra imediata</p>
-				<p className="text-sm text-muted-foreground">Seu cadastro habilitado pode comprar este lote. Ao confirmar, ele será marcado como vendido e a equipe entrará em contato para combinar o pagamento.</p>
-				<Button type="button" className="h-11 w-full bg-primary text-primary-foreground hover:bg-primary/90" disabled={!shoppingPurchaseOpen || busy} onClick={() => setPurchaseDialogOpen(true)}>
-					{pending === "reserve" ? <Loader2 className="size-4 animate-spin" /> : `Comprar agora por ${formatCents(fixedPriceCents, snapshot.auction.currency)}`}
-				</Button>
-				{registration === "pending" ? <p className="inline-flex items-center gap-2 text-xs font-semibold text-amber-700"><Clock3 className="size-4 shrink-0" />Aguardando validação manual. Você poderá comprar assim que for habilitado.</p> : registration === "suspended" ? <p className="inline-flex items-center gap-2 text-xs font-semibold text-red-700"><CircleAlert className="size-4 shrink-0" />Sua participação não está habilitada para este leilão. Entre em contato com a equipe PR Leilões.</p> : registration === "approved" && shoppingPurchaseOpen ? <p className="text-xs font-semibold text-emerald-700">Seu cadastro está habilitado. A confirmação marca este lote como vendido; a equipe combinará o pagamento.</p> : registration === "approved" ? <p className="inline-flex items-center gap-2 text-xs text-amber-700"><CircleAlert className="size-4 shrink-0" />Este lote não está disponível para compra agora.</p> : <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><p className="text-xs leading-5 text-muted-foreground">Solicite a habilitação do seu cadastro para ficar apto a confirmar a compra.</p><Button type="button" size="sm" variant="outline" onClick={() => void requireRegistration()} disabled={registration === "checking" || busy}>{registration === "checking" ? "Verificando…" : "Solicitar habilitação"}</Button></div>}
+				{!shoppingLotAvailable ? (
+					<p role="status" className="text-sm text-muted-foreground">Este lote não está disponível para compra agora.</p>
+				) : visitor === "guest" && purchaseContact ? (
+					<>
+						<Button asChild className="h-11 w-full">
+							<Link ref={buyLink} href={purchaseContact.signupHref}>Comprar</Link>
+						</Button>
+						<ShoppingSignupDialog
+							lotLabel={`Lote ${String(lot.lotNumber).padStart(2, "0")} · ${lot.title}`}
+							signupHref={purchaseContact.signupHref}
+							whatsappHref={purchaseContact.whatsappHref}
+							buyLink={buyLink}
+						/>
+					</>
+				) : visitor === "checking" || registration === "checking" ? (
+					<p role="status" className="text-sm text-muted-foreground">Verificando cadastro…</p>
+				) : visitor === "unknown" ? (
+					<p role="status" className="text-sm text-muted-foreground">Não foi possível verificar sua sessão. Recarregue a página para tentar novamente.</p>
+				) : registration === "pending" ? (
+					<p role="status" className="flex items-center gap-2 text-sm font-semibold text-amber-700"><Clock3 className="size-4 shrink-0" aria-hidden="true" />Aguardando validação manual. Você poderá comprar assim que for habilitado.</p>
+				) : registration === "suspended" ? (
+					<p role="status" className="flex items-center gap-2 text-sm font-semibold text-red-700"><CircleAlert className="size-4 shrink-0" aria-hidden="true" />Sua participação não está habilitada para este leilão. Entre em contato com a equipe PR Leilões.</p>
+				) : (
+					<>
+						<p className="text-sm text-muted-foreground">
+							{shoppingPurchaseOpen
+								? "A confirmação marca este lote como vendido. A equipe entrará em contato para combinar o pagamento."
+								: "Para seguir com a compra, solicite a habilitação do seu cadastro."}
+						</p>
+						<Button type="button" className="h-11 w-full" disabled={busy} onClick={() => shoppingPurchaseOpen ? setPurchaseDialogOpen(true) : void requireRegistration()}>
+							Comprar
+						</Button>
+					</>
+				)}
 			</div> : <>
 			<div className="flex gap-2">
 				<Button type="button" className="h-11 flex-1 bg-primary text-primary-foreground hover:bg-primary/90" disabled={!bidWindowOpen || busy || registrationBlocksCommands || selectedFixedBidIsBlocked} onClick={handlePrimaryBid}>
@@ -726,7 +768,7 @@ export function AuctionLotBidPanel({
 				</DialogContent>
 			</Dialog>
 		</section>
-		<ShoppingPurchaseDialog open={purchaseDialogOpen} onOpenChange={setPurchaseDialogOpen} lotTitle={lot.title} priceLabel={formatCents(fixedPriceCents, snapshot.auction.currency)} isSubmitting={pending === "reserve"} onConfirm={() => void confirmPurchase()} />
+		<ShoppingPurchaseDialog open={purchaseDialogOpen && (shoppingPurchaseOpen || pending === "reserve")} onOpenChange={setPurchaseDialogOpen} lotTitle={lot.title} priceLabel={formatCents(fixedPriceCents, snapshot.auction.currency)} isSubmitting={pending === "reserve"} onConfirm={() => void confirmPurchase()} />
 		<AuctionLoginDialog open={loginDialogOpen} onOpenChange={setLoginDialogOpen} shopping={isShopping} />
 		<AuctionRegistrationDialog auctionId={snapshot.auction.externalId} open={registrationDialogOpen} onOpenChange={setRegistrationDialogOpen} onConfirm={confirmRegistration} />
 		</>
