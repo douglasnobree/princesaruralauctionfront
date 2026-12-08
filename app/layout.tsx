@@ -3,9 +3,10 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { AuctionHeader } from "@/components/AuctionHeader/AuctionHeader";
 import { AcquisitionCapture } from "@/components/Auction/AcquisitionCapture";
+import { GoogleAnalytics } from "@/components/Analytics/GoogleAnalytics";
 import { AuctionAuthHeaderBoundary } from "@/components/Auth/AuctionAuthHeaderBoundary";
 import { AuctionMotion } from "@/components/Motion/AuctionMotion";
-import { getAuctionAppUrl } from "@/lib/config/urls";
+import { getAuctionAppUrl, getMarketplaceUrl } from "@/lib/config/urls";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_TITLE } from "@/lib/seo";
 import { siteStructuredData } from "@/lib/seo/structured-data";
 import { JsonLd } from "@/components/Seo/JsonLd";
@@ -80,6 +81,8 @@ export const viewport: Viewport = {
   colorScheme: "light",
 };
 
+const analyticsId = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID?.trim();
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -96,6 +99,9 @@ export default function RootLayout({
         <AcquisitionCapture />
         <AuctionMotion />
         <main className="min-h-screen">{children}</main>
+        {analyticsId && /^G-[A-Z0-9]+$/.test(analyticsId) && (
+          <GoogleAnalytics measurementId={analyticsId} privacyUrl={`${getMarketplaceUrl()}/privacidade`} />
+        )}
       </body>
     </html>
   );

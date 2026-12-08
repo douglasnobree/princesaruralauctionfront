@@ -48,7 +48,7 @@ export default function AuctionEnquiryPage() {
             <p>Animais, máquinas, veículos ou propriedades. Apresente seu patrimônio a novos compradores com a equipe da PR Leilões ao seu lado, do planejamento à realização.</p>
             <div className={styles.heroActions}>
               <a href="#contato" className={styles.primaryButton}>Quero realizar um leilão<ArrowUpRight size={19} aria-hidden="true" /></a>
-              <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className={styles.lightLink}><MessageCircle size={18} aria-hidden="true" />Falar com nossa equipe</a>
+              <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className={styles.lightLink} data-ga-whatsapp-contact="direct"><MessageCircle size={18} aria-hidden="true" />Falar com nossa equipe</a>
             </div>
             <a className={styles.exploreLink} href="#como-funciona" data-pr-loop>Conheça o processo<ArrowDown size={16} aria-hidden="true" /></a>
           </div>
@@ -80,7 +80,7 @@ export default function AuctionEnquiryPage() {
       </section>
 
       <section id="como-funciona" className={`${styles.section} ${styles.processSection}`} aria-labelledby="seller-process-title">
-        <div className={styles.sectionHeading}><div><h2 id="seller-process-title">Do primeiro contato<br />ao dia do leilão.</h2><p>Quatro etapas, com nossa equipe acompanhando você.</p></div><a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className={styles.textLink}>Vamos conversar<ArrowUpRight size={18} aria-hidden="true" /></a></div>
+        <div className={styles.sectionHeading}><div><h2 id="seller-process-title">Do primeiro contato<br />ao dia do leilão.</h2><p>Quatro etapas, com nossa equipe acompanhando você.</p></div><a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className={styles.textLink} data-ga-whatsapp-contact="direct">Vamos conversar<ArrowUpRight size={18} aria-hidden="true" /></a></div>
         <ol className={styles.steps}>{steps.map(({ title, text }, index) => <li key={title}><span className={styles.stepNumber}>{String(index + 1).padStart(2, "0")}</span><h3>{title}</h3><p>{text}</p></li>)}</ol>
       </section>
 
@@ -92,13 +92,13 @@ export default function AuctionEnquiryPage() {
       </section>
 
       <section id="contato" className={`${styles.section} ${styles.contactSection}`} aria-labelledby="seller-contact-title">
-        <div className={styles.contactCopy}><h2 id="seller-contact-title">Tem algo<br />para leiloar?<span>Vamos conversar.</span></h2><p>Conte o que você tem em mãos. Nossa equipe ajuda a entender o melhor caminho para organizar seu leilão.</p><a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className={styles.textLink}><MessageCircle size={20} aria-hidden="true" />Prefiro falar direto pelo WhatsApp<ArrowUpRight size={18} aria-hidden="true" /></a><div className={styles.contactNote}><p>Para produtores, empresas e proprietários.</p><p>Não precisa ter o leilão planejado.<br />É para isso que estamos aqui.</p></div></div>
+        <div className={styles.contactCopy}><h2 id="seller-contact-title">Tem algo<br />para leiloar?<span>Vamos conversar.</span></h2><p>Conte o que você tem em mãos. Nossa equipe ajuda a entender o melhor caminho para organizar seu leilão.</p><a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className={styles.textLink} data-ga-whatsapp-contact="direct"><MessageCircle size={20} aria-hidden="true" />Prefiro falar direto pelo WhatsApp<ArrowUpRight size={18} aria-hidden="true" /></a><div className={styles.contactNote}><p>Para produtores, empresas e proprietários.</p><p>Não precisa ter o leilão planejado.<br />É para isso que estamos aqui.</p></div></div>
         <AuctionEnquiryForm />
       </section>
 
       <section className={styles.faqSection} aria-labelledby="seller-faq-title"><div className={styles.section}><h2 id="seller-faq-title">Antes de começar.</h2><div className={styles.faqList}><details><summary>Preciso ter todos os lotes definidos?</summary><p>Não. Você pode começar contando o tipo de bem e a quantidade aproximada. A equipe orienta os próximos passos para organizar a proposta.</p></details><details><summary>Como são definidos os custos e as condições?</summary><p>São alinhados com a equipe de acordo com os bens, o formato e a estrutura do leilão. Entre em contato para conversar sobre sua proposta.</p></details><details><summary>Posso apresentar um único bem?</summary><p>Sim, você pode apresentar sua proposta mesmo com um único bem. A equipe avalia com você a possibilidade e o formato adequado.</p></details></div></div></section>
 
-      <footer className={styles.footer}><div><Image src="/brand/pr-leiloes/logo-horizontal-color.svg" alt="PR Leilões" width={180} height={48} loading="eager" /><p>Seu patrimônio. Novas oportunidades.</p></div><Link href="/leiloes">Ver agenda de leilões<ArrowUpRight size={16} aria-hidden="true" /></Link><a href={whatsappUrl} target="_blank" rel="noopener noreferrer">Falar com a equipe<ArrowUpRight size={16} aria-hidden="true" /></a></footer>
+      <footer className={styles.footer}><div><Image src="/brand/pr-leiloes/logo-horizontal-color.svg" alt="PR Leilões" width={180} height={48} loading="eager" /><p>Seu patrimônio. Novas oportunidades.</p></div><Link href="/leiloes">Ver agenda de leilões<ArrowUpRight size={16} aria-hidden="true" /></Link><a href={whatsappUrl} target="_blank" rel="noopener noreferrer" data-ga-whatsapp-contact="direct">Falar com a equipe<ArrowUpRight size={16} aria-hidden="true" /></a></footer>
     </div>
   );
 }
