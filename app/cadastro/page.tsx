@@ -3,6 +3,7 @@ import Link from "next/link";
 import { AuctionRegisterForm } from "@/components/Auth/AuctionRegisterForm";
 import { getMarketplaceUrl } from "@/lib/config/urls";
 import { AuctionAuthLayout } from "@/components/Auth/AuctionAuthLayout";
+import { GoogleLoginButton } from "@/components/GoogleLoginButton";
 import { getSafeAuctionReturnTo, isLotPurchaseSignup } from "@/lib/auth/return-to";
 
 export const metadata: Metadata = {
@@ -34,6 +35,7 @@ export default async function AuctionRegisterPage({
         </header>
 
         <div>
+          <GoogleLoginButton variant="signup" returnTo={safeReturnTo} />
           <AuctionRegisterForm marketplaceUrl={getMarketplaceUrl()} returnTo={safeReturnTo} />
         </div>
 
