@@ -1,7 +1,6 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import Script from "next/script";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   forgetLotOrigin,
@@ -72,6 +71,7 @@ export function GoogleAnalytics({ measurementId, privacyUrl }: { measurementId: 
         ad_user_data: "denied",
         ad_personalization: "denied",
       });
+      gtag("set", "send_page_view", false);
       gtag("js", new Date());
       gtag("config", measurementId, {
         ...page,
@@ -79,6 +79,12 @@ export function GoogleAnalytics({ measurementId, privacyUrl }: { measurementId: 
         allow_google_signals: false,
         allow_ad_personalization_signals: false,
       });
+
+      const script = document.createElement("script");
+      script.async = true;
+      script.src = "https://www.googletagmanager.com/gtm.js?id=GTM-WKKW5JF5";
+      script.referrerPolicy = "origin";
+      document.head.appendChild(script);
       configured.current = true;
     } else {
       gtag("config", measurementId, { ...page, update: true, send_page_view: false });
@@ -120,9 +126,6 @@ export function GoogleAnalytics({ measurementId, privacyUrl }: { measurementId: 
 
   return (
     <>
-      {canMeasure && (
-        <Script strategy="afterInteractive" src={`https://www.googletagmanager.com/gtag/js?id=${measurementId}`} referrerPolicy="origin" />
-      )}
       {isPublicPage && consent !== null && consent !== "undecided" && (
         <div className="px-4 py-3 text-center">
           <button ref={preferencesButton} type="button" className={buttonStyle} aria-expanded={showChoices} onClick={() => setEditing(!editing)}>
