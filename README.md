@@ -37,6 +37,34 @@ docker network inspect apps_app-network
 docker compose -f docker-compose.production.yml ps
 ```
 
+## Google Analytics 4
+
+Configure `NEXT_PUBLIC_GA_MEASUREMENT_ID=G-8L1D1CCYZC` no `.env` para usar
+o fluxo Web de `prleiloes.com`. O Docker Compose lê o ID durante o build, então
+recompile a imagem com o comando de deploy acima após atualizar o `.env` do servidor.
+
+Antes do deploy, em **Administrador → Fluxos de dados → Web → PR Leilões**, desligue
+a chave **Medição otimizada**. Isso desativa as visualizações por mudança no histórico,
+os cliques de saída e as interações com formulários que o Google detecta automaticamente.
+O frontend usa `send_page_view: false` para evitar o disparo inicial automático e envia
+os próprios `page_view` ao entrar nas páginas e trocar de rota.
+
+A tag só carrega após o visitante permitir os cookies de análise. A agenda, as
+páginas de leilão e lote e a página Faça seu leilão enviam `page_view`. O visitante
+pode mudar sua escolha em **Preferências de cookies** no fim dessas páginas.
+
+Em **Faça seu leilão**, `whatsapp_contact_click` mede a abertura do WhatsApp.
+`contact_source` vale `direct` para os links diretos e `prepared_message` para o botão
+que abre a mensagem preparada pelo formulário. O evento não inclui o conteúdo da
+mensagem nem a URL do WhatsApp. A confirmação do envio ocorre fora do site, por
+isso o fluxo atual não emite `generate_lead`. Mantenha `whatsapp_contact_click` fora
+dos eventos principais de lead.
+
+Após o deploy, use o Tag Assistant e o **DebugView** do GA4. Aceite os cookies de
+análise, navegue da agenda até um lote e confira um `page_view` por página. Em
+**Faça seu leilão**, prepare uma mensagem e confira que `whatsapp_contact_click`
+aparece somente quando abrir o WhatsApp, sem parâmetros com dados do formulário.
+
 ## Uploads de imagens do PR Leilões
 
 O limite por imagem é 10 MiB. As Server Actions enviam uma imagem por requisição e o Next aceita até 12 MiB para acomodar o multipart.

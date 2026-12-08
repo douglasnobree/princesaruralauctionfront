@@ -49,7 +49,9 @@ export function AuctionEnquiryForm() {
       {messageUrl ? (
         <div className={styles.messageReady} data-pr-feedback>
           <p role="status">Sua mensagem está pronta. Abra o WhatsApp e confirme o envio para falar com a equipe.</p>
-          <a href={messageUrl} target="_blank" rel="noopener noreferrer" className={styles.primaryButton}><MessageCircle size={19} aria-hidden="true" />Abrir WhatsApp e enviar<ArrowUpRight size={18} aria-hidden="true" /></a>
+          <button type="button" className={styles.primaryButton} data-ga-whatsapp-contact="prepared_message" onClick={() => window.open(messageUrl, "_blank", "noopener,noreferrer")}>
+            <MessageCircle size={19} aria-hidden="true" />Abrir WhatsApp e enviar<ArrowUpRight size={18} aria-hidden="true" />
+          </button>
         </div>
       ) : <button type="submit" className={styles.primaryButton}>Preparar mensagem para o WhatsApp<ArrowUpRight size={19} aria-hidden="true" /></button>}
       <p className={styles.formNote}>Os dados serão incluídos na mensagem. O envio acontece apenas quando você confirmar no WhatsApp.</p>
