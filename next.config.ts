@@ -5,6 +5,9 @@ const IMAGE_CACHE_TTL_SECONDS = 60 * 60 * 24 * 30;
 
 const nextConfig: NextConfig = {
 	agentRules: false,
+	async redirects() {
+		return [{ source: "/leiloes", destination: "/", permanent: true }];
+	},
 	/* config options here */
 	// The local Chrome validation uses 127.0.0.1 while Next starts on localhost.
 	// Allow the development HMR and Server Action resources from that same local host.

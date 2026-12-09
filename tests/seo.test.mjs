@@ -71,18 +71,34 @@ test("auction and lot metadata identify their own page and photo", async () => {
   assert.equal(lotMetadata.robots.googleBot["max-image-preview"], "large");
 });
 
-test("listing filters and internal searches are noindex with a clean canonical", async () => {
-  const { generateMetadata } = load("app/leiloes/page.tsx", { "@/lib/seo": seo });
-  for (const search of [{}, { q: " " }, { tipo: "all" }]) {
+test("the branded homepage is canonical and indexable without listing filters", async () => {
+  const { generateMetadata } = load("app/page.tsx", { "@/lib/seo": seo });
+  for (const search of [{}, { q: " " }, { tipo: "all" }, { utm_source: "whatsapp" }]) {
     const metadata = await generateMetadata({ searchParams: Promise.resolve(search) });
     assert.equal(metadata.robots.index, true);
+    assert.equal(metadata.title.absolute, "PR Leilões | Leilões rurais online");
+    assert.equal(metadata.openGraph.title, metadata.title.absolute);
+    assert.equal(metadata.openGraph.siteName, "PR Leilões");
+    assert.equal(metadata.alternates.canonical, "https://prleiloes.com/");
+    assert.equal(metadata.openGraph.url, metadata.alternates.canonical);
   }
-  for (const search of [{ q: "Nelore" }, { tipo: "live" }, { tipo: "mercado", q: "Touro" }]) {
+  const website = schemas.siteStructuredData()["@graph"].find((node) => node["@type"] === "WebSite");
+  assert.equal(website.name, "PR Leilões");
+  assert.deepEqual(website.alternateName, ["PR Leiloes", "PRLeiloes"]);
+  assert.equal(website.url, "https://prleiloes.com/");
+});
+
+test("filters, searches and auction notices are noindex with the homepage canonical", async () => {
+  const { generateMetadata } = load("app/page.tsx", { "@/lib/seo": seo });
+  for (const search of [
+    { q: "Nelore" }, { tipo: "live" }, { tipo: "mercado", q: "Touro" },
+    { q: ["Nelore", "Sindi"] }, { aviso: "leilao-encerrado" },
+  ]) {
     const metadata = await generateMetadata({ searchParams: Promise.resolve(search) });
     assert.equal(metadata.robots.index, false);
     assert.equal(metadata.robots.googleBot.index, false);
     assert.equal(metadata.robots.follow, true);
-    assert.equal(metadata.alternates.canonical, "https://prleiloes.com/leiloes");
+    assert.equal(metadata.alternates.canonical, "https://prleiloes.com/");
   }
 });
 
@@ -130,7 +146,7 @@ test("sitemap includes public lots only and does not invent last-modified dates"
   }).default;
   const entries = await sitemap();
   assert.deepEqual(entries.map(({ url }) => url), [
-    "https://prleiloes.com/leiloes", "https://prleiloes.com/faca-seu-leilao",
+    "https://prleiloes.com/", "https://prleiloes.com/faca-seu-leilao",
     "https://prleiloes.com/leiloes/leilao-nelore",
     "https://prleiloes.com/leiloes/leilao-nelore/lotes/touro-premiado",
     "https://prleiloes.com/leiloes/leilao-nelore/lotes/vendido",
@@ -153,7 +169,7 @@ test("structured data matches public content without using the starting bid as a
   const placeholderProduct = schemas.lotStructuredData(auction, { ...lot, image: "/placeholder-image.svg" }).mainEntity;
   assert.equal("image" in placeholderProduct, false);
   const breadcrumb = schemas.breadcrumbStructuredData([
-    { name: "Leilões", path: "/leiloes" }, { name: auction.title, path: seo.auctionPath(auction.slug) },
+    { name: "Leilões", path: "/" }, { name: auction.title, path: seo.auctionPath(auction.slug) },
   ]);
   assert.equal(breadcrumb.itemListElement[1].position, 2);
   assert.equal(breadcrumb.itemListElement[1].item, "https://prleiloes.com/leiloes/leilao-nelore");

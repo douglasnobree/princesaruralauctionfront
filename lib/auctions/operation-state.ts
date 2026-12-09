@@ -29,6 +29,6 @@ export function mergeOperationSnapshot(current: EngineAuctionSnapshot | null, in
     const previous = current.lots.find((item) => item.id === lot.id);
     return previous && BigInt(previous.version) >= BigInt(lot.version) ? previous : lot;
   });
-  if (auction === current.auction && stream === current.stream && lots.length === current.lots.length && lots.every((lot, index) => lot === current.lots[index])) return current;
+  if (incoming.serverTime === current.serverTime && auction === current.auction && stream === current.stream && lots.length === current.lots.length && lots.every((lot, index) => lot === current.lots[index])) return current;
   return { ...incoming, auction, stream, lots };
 }

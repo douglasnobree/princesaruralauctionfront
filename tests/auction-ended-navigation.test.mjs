@@ -80,7 +80,7 @@ test("polling redirects a finished live auction once, without redirecting on pau
   assert.deepEqual(h.navigations, []);
   await h.pollStatus("FINISHED");
   await h.pollStatus("FINISHED");
-  assert.deepEqual(h.navigations, ["/leiloes?aviso=leilao-encerrado"]);
+  assert.deepEqual(h.navigations, ["/?aviso=leilao-encerrado"]);
 });
 
 test("the real auction.closed event redirects without waiting for polling", async () => {
@@ -88,7 +88,7 @@ test("the real auction.closed event redirects without waiting for polling", asyn
   await h.start();
   h.sockets[0].onmessage({ data: JSON.stringify({ type: "event", event: { eventType: "auction.closed", payload: { status: "FINISHED" } } }) });
   h.render();
-  assert.deepEqual(h.navigations, ["/leiloes?aviso=leilao-encerrado"]);
+  assert.deepEqual(h.navigations, ["/?aviso=leilao-encerrado"]);
 });
 
 test("sandbox and other auction modes keep their existing navigation", async () => {

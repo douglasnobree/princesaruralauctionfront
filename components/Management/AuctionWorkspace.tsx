@@ -93,9 +93,10 @@ export function AuctionWorkspace({
 }) {
   const pathname = usePathname();
   const params = useSearchParams();
-  const [finishedAuctionId, setFinishedAuctionId] = useState<string | null>(null);
-  const operationFinished = engineSnapshot?.auction.status === "FINISHED" || finishedAuctionId === auction.id;
-  const status = operationFinished && auction.status !== "CANCELLED" ? "CLOSED" : auction.status;
+  const [operationStatus, setOperationStatus] = useState<{ auctionId: string; status: "OPEN" | "CLOSED" } | null>(null);
+  const status = auction.status === "CANCELLED" ? auction.status
+    : operationStatus?.auctionId === auction.id ? operationStatus.status
+      : engineSnapshot?.auction.status === "FINISHED" ? "CLOSED" : auction.status;
   const isMarket = auction.mode === "SHOPPING";
   const isTimed = auction.mode === "TIMED";
   const hasPreBidSchedule = Boolean(auction.preBidStartsAt || auction.preBidEndsAt);
@@ -116,16 +117,16 @@ export function AuctionWorkspace({
 
   const workspaceCapabilities = {
     ...capabilities,
-    canEdit: capabilities.canEdit && !operationFinished && (auction.availableActions?.canEdit ?? true),
+    canEdit: capabilities.canEdit && (auction.availableActions?.canEdit ?? true),
     canManageLots:
-      capabilities.canManageLots && !operationFinished &&
+      capabilities.canManageLots &&
       (auction.availableActions?.canManageLots ?? true),
   };
   const canEditLots =
     capabilities.canManageLots &&
     (auction.availableActions?.canEditLots ?? true);
   const canCreateLots =
-    capabilities.canManageLots && !operationFinished &&
+    capabilities.canManageLots &&
     (auction.availableActions?.canCreateLots ?? workspaceCapabilities.canManageLots);
   const publicLots = lots.filter((lot) => ["OPEN", "SOLD", "CLOSED"].includes(lot.status));
   const auctionStartMs = auction.startsAt ? new Date(auction.startsAt).getTime() : Number.NaN;
@@ -259,7 +260,7 @@ export function AuctionWorkspace({
       {tab === "participantes" ? <AuctionParticipantsPanel auctionId={auction.id} lots={lots} capabilities={capabilities} /> : null}
       {tab === "vendas" && auction.mode === "SHOPPING" && capabilities.canManageStatus ? <AuctionMarketSalesPanel auctionId={auction.id} /> : null}
       {tab === "comunicacao" ? <AuctionCommunicationPanel auctionId={auction.id} canNotify={capabilities.canNotifyParticipants} /> : null}
-      {tab === "operacao" ? <AuctionOperationPanel key={engineSnapshot ? "ready" : "pending"} auctionId={auction.id} initialSnapshot={engineSnapshot} initialError={engineError} capabilities={capabilities} lots={lots} onFinished={setFinishedAuctionId} /> : null}
+      {tab === "operacao" ? <AuctionOperationPanel key={`${auction.id}:${engineSnapshot ? "ready" : "pending"}`} auctionId={auction.id} initialSnapshot={engineSnapshot} initialError={engineError} capabilities={capabilities} lots={lots} onFinished={(auctionId) => setOperationStatus({ auctionId, status: "CLOSED" })} onReopened={(auctionId) => setOperationStatus({ auctionId, status: "OPEN" })} /> : null}
       {engineError && tab === "resumo" ? <p role="status" className="text-sm text-amber-800">{engineError} A operação permite tentar novamente.</p> : null}
       {tab === "transmissao" ? <AuctionBroadcastPanel auctionId={auction.id} canManage={capabilities.canManageStatus} /> : null}
       </div>

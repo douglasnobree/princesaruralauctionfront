@@ -36,7 +36,7 @@ export default async function AuctionLotPage({
 		<LotView auctionSlug={auction.slug} lotSlug={lot.slug} />
 		<JsonLd data={lotStructuredData(auction, lot)} />
 		<JsonLd data={breadcrumbStructuredData([
-			{ name: "Leilões", path: "/leiloes" },
+			{ name: "Leilões", path: "/" },
 			{ name: auction.title, path: auctionPath(auction.slug) },
 			{ name: lot.title, path: lotPath(auction.slug, lot.slug) },
 		])} />

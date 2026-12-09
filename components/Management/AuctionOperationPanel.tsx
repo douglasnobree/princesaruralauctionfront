@@ -27,12 +27,14 @@ import {
 import { managerRead } from "@/lib/auctions/manager-read";
 import { formatEngineBrtInstant, getEngineQuickBidOptions } from "@/lib/auctions/engine-formatters";
 import { getFloorBidAmount, mergeOperationSnapshot, type FloorBidValueDraft } from "@/lib/auctions/operation-state";
+import { auctionAcceptsBids, isPreBidClosed, isShoppingPurchaseOpen } from "@/lib/auctions/bid-window";
 import { useVisiblePoll } from "@/hooks/use-visible-poll";
 import { AuctionPendingEligibilityBids } from "@/components/Management/AuctionPendingEligibilityBids";
 import { AuctionParticipantsPanel } from "@/components/Management/AuctionParticipantsPanel";
 import { AuctionBroadcastPanel } from "@/components/Management/AuctionBroadcastPanel";
 import { AuctionBidHistory } from "@/components/Management/AuctionBidHistory";
 import { AuctionCommunicationPanel } from "@/components/Management/AuctionCommunicationPanel";
+import { AuctionDeadlineDialog, ReplaceAuctionSaleDialog } from "@/components/Management/AuctionRecoveryDialogs";
 import { CloudflareStreamSetupPanel } from "@/components/Management/CloudflareStreamSetupPanel";
 import { CLOUDFLARE_WEBRTC_PROVIDER, isCloudflareWebRtcPlaybackUrl } from "@/lib/auctions/cloudflare-stream";
 import {
@@ -133,6 +135,7 @@ export function AuctionOperationPanel({
   capabilities,
   lots = [],
   onFinished,
+  onReopened,
 }: {
   auctionId: string;
   initialSnapshot: EngineAuctionSnapshot | null;
@@ -140,6 +143,7 @@ export function AuctionOperationPanel({
   capabilities: AuctionCapabilities;
   lots?: AuctionAdminLot[];
   onFinished?: (auctionId: string) => void;
+  onReopened?: (auctionId: string) => void;
 }) {
   const [snapshot, setSnapshot] = useState(initialSnapshot);
   const snapshotRef = useRef(initialSnapshot);
@@ -169,6 +173,7 @@ export function AuctionOperationPanel({
     if (next.auction.status === "FINISHED" && snapshotRef.current?.auction.status !== "FINISHED") {
       onFinished?.(auctionId);
     }
+    if (next.auction.status === "RUNNING" && snapshotRef.current?.auction.status !== "RUNNING") onReopened?.(auctionId);
     snapshotRef.current = next;
     setSnapshot(next);
     return next;
@@ -229,7 +234,7 @@ export function AuctionOperationPanel({
     void connect();
     return () => { stopped = true; clearTimeout(retryTimer); socket?.close(); };
   }, [auctionId, hasSnapshot]);
-  function run(action: () => Promise<{ success: boolean; error?: string }>, confirmation?: string) {
+  function run(action: () => Promise<{ success: boolean; error?: string }>, confirmation?: string, successMessage = "Comando registrado.") {
     if (confirmation && !window.confirm(confirmation)) return;
     startTransition(async () => {
       setError(null);
@@ -241,7 +246,8 @@ export function AuctionOperationPanel({
         await refresh();
         return;
       }
-      await refresh("Comando registrado.");
+      setMessage(successMessage);
+      await refresh();
     });
   }
   if (!snapshot)
@@ -272,6 +278,17 @@ export function AuctionOperationPanel({
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   const canOperate = capabilities.canManageStatus && !syncError;
+  const serverTime = Date.parse(snapshot.serverTime);
+  const accepting = auction.mode === "SHOPPING"
+    ? isShoppingPurchaseOpen(auction, serverTime)
+    : auctionAcceptsBids(auction, serverTime) && !isPreBidClosed(auction, serverTime);
+  const ended = auction.status === "FINISHED" || Boolean(auction.endsAt && serverTime >= Date.parse(auction.endsAt) && auction.mode !== "TIMED");
+  const canReopen = capabilities.canManageStatus && (accepting || ended || (auction.mode !== "SHOPPING" && auction.status === "PAUSED"));
+  const canExtend = capabilities.canManageStatus && ["RUNNING", "PAUSED", "SCHEDULED", "FINISHED"].includes(auction.status) &&
+    (!auction.startsAt || Date.parse(auction.startsAt) <= serverTime) && snapshot.lots.some((lot) => ["OPEN", "PAUSED", "QUEUED"].includes(lot.status));
+  const currentEnd = auction.endsAt ? Date.parse(auction.endsAt) : 0;
+  const deadlineBase = ended ? serverTime : Math.max(serverTime, currentEnd || 0);
+  const defaultEnd = Number.isFinite(deadlineBase) ? new Date(deadlineBase + 30 * 60 * 1000).toISOString() : undefined;
   const canBid = capabilities.canManageBids;
   function setStream(status: "LIVE" | "ENDED") {
     const current = status === "ENDED" ? snapshot?.stream : null;
@@ -362,6 +379,14 @@ export function AuctionOperationPanel({
       </div>
       <section className="rounded-2xl border border-[#dfe8e2] bg-white p-4 shadow-sm sm:p-5">
         <div className="flex flex-wrap gap-2" aria-label="Comandos do leilão">
+          {canExtend ? <AuctionDeadlineDialog
+            label={ended ? "Reabrir leilão" : "Prorrogar leilão"}
+            title={ended ? "Reabrir leilão" : "Prorrogar leilão"}
+            description={auction.mode === "SHOPPING" ? "Escolha até quando os lotes disponíveis poderão ser comprados." : "Os lotes em disputa com prazo menor passam a usar a nova data. Os resultados já registrados permanecem no histórico."}
+            confirmation={ended ? "Reabrir leilão" : "Salvar novo prazo"}
+            defaultEnd={defaultEnd} needsDate disabled={!canOperate || isPending || pendingBidRecovery} version={auction.version}
+            onConfirm={(version, endsAt) => run(() => managerAuctionCommandAction(auctionId, "extend", version, endsAt), undefined, "Novo prazo registrado.")}
+          /> : null}
           {isLive ? <><CommandButton
             label="Iniciar ao vivo"
             icon={<Play className="size-4" />}
@@ -459,6 +484,7 @@ export function AuctionOperationPanel({
             Baixar lotes (.txt)
           </button>
         </div>
+        {auction.endsAt && !ended ? <p className="mt-3 text-xs text-slate-600">Prazo atual em {formatEngineBrtInstant(auction.endsAt)}</p> : null}
         {auction.mode === "TIMED" && auction.status !== "FINISHED" ? <p className="mt-3 text-xs text-slate-600">Cada lote fecha no horário configurado. Para antecipar o fechamento dos lotes restantes, use Encerrar leilão.</p> : null}
       </section>
       {isPending ? <p role="status" className="flex items-center gap-2 text-sm font-semibold text-secondary"><Loader2 className="size-4 animate-spin" />Executando comando…</p> : null}
@@ -502,7 +528,8 @@ export function AuctionOperationPanel({
           <span className="pb-3 text-xs text-muted-foreground">{snapshot.lots.filter((lot) => lot.status === "SOLD").length} vendido(s) · {snapshot.lots.length} lote(s)</span>
         </div>
         {historyLot ? <EngineLotRow key={historyLot.id} auctionId={auctionId} currency={auction.currency} lot={historyLot} isMarket={isMarket}
-          canOperate={canOperate} onSelect={!isMarket && (capabilities.canViewBids || canOperate) ? () => { setSelectedLot(historyLot.externalId); setTool("bids"); document.getElementById("operation-tools")?.scrollIntoView({ behavior: "smooth", block: "start" }); } : undefined} selected
+          canOperate={canOperate} canReopen={canReopen} ended={ended} defaultEnd={defaultEnd} canAdjustSale={capabilities.canManageStatus}
+          onSelect={!isMarket && (capabilities.canViewBids || canOperate) ? () => { setSelectedLot(historyLot.externalId); setTool("bids"); document.getElementById("operation-tools")?.scrollIntoView({ behavior: "smooth", block: "start" }); } : undefined} selected
           isPending={isPending || pendingBidRecovery} run={run} /> : <p className="p-5 text-sm text-muted-foreground">Nenhum lote disponível. Cadastre e publique os lotes para começar.</p>}
 
       </section>
@@ -527,7 +554,7 @@ export function AuctionOperationPanel({
           {visibleTools.map((item) => <button type="button" key={item.value} aria-pressed={activeTool === item.value} onClick={() => setTool(item.value)} className={`min-h-11 rounded-lg px-4 text-sm font-semibold ${activeTool === item.value ? "bg-secondary text-secondary-foreground" : "bg-muted text-muted-foreground"}`}>{item.label}</button>)}
         </nav>
         <div key={activeTool} className="management-panel-enter">
-          {activeTool === "bids" ? <div className="space-y-4">{historyLot && capabilities.canViewBids ? <AuctionBidHistory key={historyLot.externalId} auctionId={auctionId} lot={historyLot} canManage={canBid && !syncError && !pendingBidRecovery} onChanged={() => void refresh()} /> : null}{canOperate ? <AuctionPendingEligibilityBids auctionId={auctionId} canManageParticipants={canOperate && !pendingBidRecovery} /> : null}</div> : null}
+          {activeTool === "bids" ? <div className="space-y-4">{historyLot && capabilities.canViewBids ? <AuctionBidHistory key={`${historyLot.externalId}:${historyLot.startsAt ?? ""}`} auctionId={auctionId} lot={historyLot} canManage={canBid && !syncError && !pendingBidRecovery} onChanged={() => void refresh()} /> : null}{canOperate ? <AuctionPendingEligibilityBids auctionId={auctionId} canManageParticipants={canOperate && !pendingBidRecovery} /> : null}</div> : null}
           {activeTool === "participants" ? <AuctionParticipantsPanel auctionId={auctionId} lots={lots} capabilities={capabilities} /> : null}
           {activeTool === "broadcast" ? <div className="space-y-4">      {auction.mode === "LIVE" ? (
         <details className="rounded-2xl border border-[#dfe8e2] bg-white p-4 shadow-sm sm:p-5">
@@ -695,6 +722,10 @@ function EngineLotRow({
   lot,
   isMarket,
   canOperate,
+  canReopen,
+  ended,
+  defaultEnd,
+  canAdjustSale,
   onSelect,
   selected,
   isPending,
@@ -705,11 +736,17 @@ function EngineLotRow({
   lot: EngineLot;
   isMarket: boolean;
   canOperate: boolean;
+  canReopen: boolean;
+  ended: boolean;
+  defaultEnd?: string;
+  canAdjustSale: boolean;
   onSelect?: () => void;
   selected: boolean;
   isPending: boolean;
-  run: (action: () => Promise<{ success: boolean; error?: string }>, confirmation?: string) => void;
+  run: (action: () => Promise<{ success: boolean; error?: string }>, confirmation?: string, successMessage?: string) => void;
 }) {
+  const recordedResult = ["SOLD", "UNSOLD"].includes(lot.status);
+  const closedWithAvailableLot = ended && ["OPEN", "PAUSED", "QUEUED"].includes(lot.status);
   return (
     <article className={`p-4 transition-colors duration-200 sm:p-5 ${selected ? "bg-secondary/5" : ""}`}>
       <div className="grid gap-4 sm:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)] lg:items-center">
@@ -729,9 +766,9 @@ function EngineLotRow({
           {!isMarket && lot.status === "OPEN" && lot.endsAt ? <p className="mt-1 text-xs text-slate-600">Encerra em {formatEngineBrtInstant(lot.endsAt)}</p> : null}
         </div>
         <div>
-          <p className="text-xs text-slate-500">{isMarket ? "Preço fixo" : lot.status === "SOLD" ? "Valor de arremate" : "Preço oficial"}</p>
+          <p className="text-xs text-slate-500">{lot.status === "SOLD" ? "Valor da venda" : isMarket ? "Preço fixo" : "Preço oficial"}</p>
           <p key={lot.currentPriceCents} className="management-value-change mt-1 text-lg font-bold tabular-nums">
-            {money(isMarket ? lot.fixedPriceCents ?? lot.startingBidCents : lot.currentPriceCents, currency)}
+            {money(lot.winningAmountCents ?? (isMarket ? lot.fixedPriceCents ?? lot.startingBidCents : lot.currentPriceCents), currency)}
           </p>
         </div>
         <div>
@@ -741,6 +778,15 @@ function EngineLotRow({
           </p>
         </div>
         <div className="flex flex-wrap gap-2 sm:col-span-3">
+          {canReopen && (recordedResult || closedWithAvailableLot) ? <AuctionDeadlineDialog
+            label="Retornar lote" title={`Retornar o lote ${lot.lotNumber}?`} confirmation="Confirmar retorno"
+            description={isMarket ? "O lote voltará à venda pelo preço fixo. Compras anteriores ficam no histórico." : "O lote voltará ao valor inicial. Lances anteriores ficam registrados como anulados, e arremates anteriores ficam no histórico."}
+            needsDate={ended} defaultEnd={defaultEnd} disabled={!canOperate || isPending} version={lot.version}
+            onConfirm={(version, endsAt) => run(() => managerLotCommandAction(auctionId, lot.externalId, "reopen", version, { endsAt }), undefined, isMarket ? "Lote disponível para compra novamente." : "Lote aberto para novos lances.")}
+          /> : null}
+          {canAdjustSale && (recordedResult || closedWithAvailableLot) ? <ReplaceAuctionSaleDialog lot={lot} disabled={!canOperate || isPending}
+            onConfirm={(version, input) => run(() => managerLotCommandAction(auctionId, lot.externalId, "replace-sale", version, input), undefined, "Venda registrada no resultado do lote.")}
+          /> : null}
           {onSelect ? <button type="button" onClick={onSelect} className="min-h-11 rounded-lg border px-3 text-xs font-semibold">Ver lances</button> : null}
           {!isMarket ? <button type="button" disabled={!canOperate || isPending || ["SOLD", "UNSOLD", "CANCELLED"].includes(lot.status)} onClick={() => run(() => managerLotCommandAction(auctionId, lot.externalId, "announce", lot.version))} className="min-h-11 rounded-lg border px-3 text-xs font-semibold disabled:opacity-40">Anunciar lote</button> : null}
           <button type="button" disabled={!canOperate || isPending || !["DRAFT", "QUEUED", "OPEN", "PAUSED"].includes(lot.status)} onClick={() => run(() => managerLotCommandAction(auctionId, lot.externalId, "withdraw", lot.version), `Retirar o lote ${lot.lotNumber} deste leilão?`)} className="min-h-11 rounded-lg border px-3 text-xs font-semibold text-red-700 disabled:opacity-40">Retirar lote</button>

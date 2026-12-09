@@ -18,7 +18,7 @@ export function AuctionEndedDialog() {
 
   function onOpenChange(nextOpen: boolean) {
     setOpen(nextOpen);
-    if (!nextOpen) router.replace("/leiloes", { scroll: false });
+    if (!nextOpen) router.replace("/", { scroll: false });
   }
 
   return (

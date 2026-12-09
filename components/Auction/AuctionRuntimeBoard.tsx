@@ -67,19 +67,21 @@ function updateLot(snapshot: EngineAuctionSnapshot, event: Record<string, unknow
 	const lotStatus = typeof rawLotStatus === "string" && ["DRAFT", "QUEUED", "OPEN", "PAUSED", "CLOSING", "SOLD", "UNSOLD", "CANCELLED"].includes(rawLotStatus) ? rawLotStatus : null;
 	return {
 		...snapshot,
-		lots: snapshot.lots.map((lot) => lot.id !== lotIdentity && lot.externalId !== lotIdentity ? lot : {
+		lots: snapshot.lots.map((lot) => (lot.id !== lotIdentity && lot.externalId !== lotIdentity) ||
+			(typeof event.version === "string" && /^\d+$/.test(event.version) && BigInt(event.version) < BigInt(lot.version)) ? lot : {
 			...lot,
-			currentPriceCents: typeof event.currentPriceCents === "string" ? event.currentPriceCents : lot.currentPriceCents,
+			currentPriceCents: typeof event.currentPriceCents === "string" || event.currentPriceCents === null ? event.currentPriceCents : lot.currentPriceCents,
 			currentIncrementCents: typeof event.currentIncrementCents === "string" ? event.currentIncrementCents : lot.currentIncrementCents,
 			nextBidCents: typeof event.nextBidCents === "string" ? event.nextBidCents : lot.nextBidCents,
-			currentBidderAlias: typeof event.currentBidderAlias === "string" ? event.currentBidderAlias : lot.currentBidderAlias,
+			currentBidderAlias: typeof event.currentBidderAlias === "string" || event.currentBidderAlias === null ? event.currentBidderAlias : lot.currentBidderAlias,
 			currentBidderName: typeof event.currentBidderName === "string" ? event.currentBidderName : event.currentBidderName === null ? null : lot.currentBidderName,
 			winnerName: typeof event.winnerName === "string" ? event.winnerName : event.winnerName === null ? null : lot.winnerName,
 			winningAmountCents: typeof event.winningAmountCents === "string" ? event.winningAmountCents : event.winningAmountCents === null ? null : lot.winningAmountCents,
 			closedAt: typeof event.closedAt === "string" ? event.closedAt : event.closedAt === null ? null : lot.closedAt,
 			lotSequence: typeof event.lotSequence === "string" ? event.lotSequence : lot.lotSequence,
 			version: typeof event.version === "string" ? event.version : lot.version,
-			endsAt: typeof event.endsAt === "string" ? event.endsAt : lot.endsAt,
+			endsAt: typeof event.endsAt === "string" || event.endsAt === null ? event.endsAt : lot.endsAt,
+			availableQuantity: typeof event.availableQuantity === "number" ? event.availableQuantity : lot.availableQuantity,
 			startsAt: typeof event.startsAt === "string" ? event.startsAt : lot.startsAt,
 			status: lotStatus ?? lot.status,
 		}),
@@ -121,7 +123,7 @@ export function AuctionRuntimeBoard({ externalAuctionId, initialSnapshot, focusL
 	useEffect(() => {
 		if (!hideClosedAuction || snapshot.auction.mode !== "LIVE" || !["FINISHED", "CLOSED"].includes(snapshot.auction.status) || redirectedRef.current) return;
 		redirectedRef.current = true;
-		router.replace("/leiloes?aviso=leilao-encerrado");
+		router.replace("/?aviso=leilao-encerrado");
 	}, [hideClosedAuction, router, snapshot.auction.mode, snapshot.auction.status]);
 
 	const notify = useCallback((message: string, tone: LiveNotification["tone"] = "system") => {
@@ -177,8 +179,12 @@ export function AuctionRuntimeBoard({ externalAuctionId, initialSnapshot, focusL
 					const data = JSON.parse(event.data as string) as { type?: string; snapshot?: EngineAuctionSnapshot; event?: { eventType?: string; payload?: Record<string, unknown> } };
 					if (data.type === "snapshot" && data.snapshot) applySnapshot(data.snapshot, false);
 					if ((data.type === "event" || data.type === "replayed") && data.event?.payload) {
+						if (data.event.eventType === "auction.extended") { void poll(); return; }
 						if (data.event.eventType === "auction.closed") {
-							applySnapshot({ ...snapshotRef.current, auction: { ...snapshotRef.current.auction, status: "FINISHED" } });
+							const auction = snapshotRef.current.auction;
+							const version = data.event.payload.version;
+							if (typeof version === "string" && /^\d+$/.test(version) && /^\d+$/.test(auction.version) && BigInt(version) < BigInt(auction.version)) return;
+							applySnapshot({ ...snapshotRef.current, auction: { ...auction, status: "FINISHED", version: typeof version === "string" ? version : auction.version } });
 							return;
 						}
 						const next = data.event.eventType === "stream.changed" ? updateStream(snapshotRef.current, data.event.payload) : updateLot(snapshotRef.current, data.event.payload);

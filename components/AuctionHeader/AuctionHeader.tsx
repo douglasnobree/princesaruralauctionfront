@@ -24,7 +24,7 @@ export async function AuctionHeader() {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex flex-wrap items-center gap-3 py-2 md:flex-nowrap md:gap-5 md:py-1.5">
             <Link
-              href="/leiloes"
+              href="/"
               className="shrink-0 rounded-sm outline-none transition-[filter,transform] hover:brightness-110 focus-visible:ring-2 focus-visible:ring-white/80 active:scale-[0.96]"
               aria-label="PR Leilões"
             >
@@ -47,7 +47,7 @@ export async function AuctionHeader() {
               />
             </Link>
 
-            <form action="/leiloes" className="order-3 w-full md:order-2 md:flex-1">
+            <form action="/" className="order-3 w-full md:order-2 md:flex-1">
               <label htmlFor="auction-search" className="sr-only">
                 Buscar leilões
               </label>

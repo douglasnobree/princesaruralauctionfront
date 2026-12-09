@@ -208,19 +208,21 @@ export async function issueRealtimeTicketAction(auctionId: string): Promise<Acti
   } catch { return { success: false, error: "Tempo real indisponível; atualize a página para consultar o snapshot." }; }
 }
 
-export async function managerAuctionCommandAction(auctionId: string, action: string, expectedVersion?: string): Promise<ActionResult<Record<string, unknown>>> {
+export async function managerAuctionCommandAction(auctionId: string, action: string, expectedVersion?: string, endsAt?: string): Promise<ActionResult<Record<string, unknown>>> {
   try {
-    const response = await engineRequest(`/auction-engine/manager/auctions/${encodeURIComponent(auctionId)}/${action}`, { method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": randomUUID() }, body: JSON.stringify(expectedVersion ? { expectedVersion } : {}), cache: "no-store" });
+    const response = await engineRequest(`/auction-engine/manager/auctions/${encodeURIComponent(auctionId)}/${action}`, { method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": randomUUID() }, body: JSON.stringify({ expectedVersion, endsAt }), cache: "no-store" });
     const result = await parse<Record<string, unknown>>(response, "Não foi possível executar o comando do manager.");
     if (result.success) revalidatePath(`/admin/leiloes/${auctionId}`);
     return result;
   } catch { return { success: false, error: "Não foi possível executar o comando do manager." }; }
 }
 
-export async function managerLotCommandAction(auctionId: string, lotId: string, action: string, expectedVersion?: string): Promise<ActionResult<Record<string, unknown>>> {
+export async function managerLotCommandAction(auctionId: string, lotId: string, action: string, expectedVersion?: string, input?: { endsAt?: string; participantId?: string; amountCents?: string; reason?: string }): Promise<ActionResult<Record<string, unknown>>> {
   try {
-    const response = await engineRequest(`/auction-engine/manager/auctions/${encodeURIComponent(auctionId)}/lots/${encodeURIComponent(lotId)}/${action}`, { method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": randomUUID() }, body: JSON.stringify(expectedVersion ? { expectedVersion } : {}), cache: "no-store" });
-    return parse(response, "Não foi possível alterar o estado do lote.");
+    const response = await engineRequest(`/auction-engine/manager/auctions/${encodeURIComponent(auctionId)}/lots/${encodeURIComponent(lotId)}/${action}`, { method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": randomUUID() }, body: JSON.stringify({ expectedVersion, ...input }), cache: "no-store" });
+    const result = await parse<Record<string, unknown>>(response, "Não foi possível alterar o estado do lote.");
+    if (result.success && ["reopen", "replace-sale"].includes(action)) revalidatePath(`/admin/leiloes/${auctionId}`);
+    return result;
   } catch { return { success: false, error: "Não foi possível conectar ao control room." }; }
 }
 

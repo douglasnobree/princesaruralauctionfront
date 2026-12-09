@@ -3,7 +3,7 @@ import { getAuctionAppUrl } from "@/lib/config/urls";
 import type { Auction, AuctionLot } from "@/lib/auctions/types";
 
 export const SITE_NAME = "PR Leilões";
-export const SITE_TITLE = "Leilões rurais online de animais e máquinas";
+export const SITE_TITLE = `${SITE_NAME} | Leilões rurais online`;
 export const SITE_DESCRIPTION =
   "Confira a agenda de leilões rurais online da PR Leilões. Consulte lotes de animais e máquinas, acompanhe leilões ao vivo e participe com seu cadastro.";
 export const DEFAULT_SHARE_IMAGE = "/brand/pr-leiloes/share-preview.png";
@@ -41,7 +41,7 @@ export function publicPageMetadata({
   image,
   noindex = false,
 }: {
-  title: string;
+  title: string | { absolute: string };
   description: string;
   path: string;
   image?: string | null;
@@ -50,7 +50,7 @@ export function publicPageMetadata({
   const summary = seoDescription(description);
   const url = absoluteUrl(path);
   const imageUrl = shareImage(image);
-  const socialTitle = `${title} | ${SITE_NAME}`;
+  const socialTitle = typeof title === "string" ? `${title} | ${SITE_NAME}` : title.absolute;
 
   return {
     title,
@@ -68,7 +68,7 @@ export function publicPageMetadata({
       title: socialTitle,
       description: summary,
       url,
-      images: [{ url: imageUrl, alt: title }],
+      images: [{ url: imageUrl, alt: typeof title === "string" ? title : SITE_NAME }],
     },
     twitter: {
       card: "summary_large_image",

@@ -108,23 +108,24 @@ Twitter Cards e dados estruturados de organização, site, catálogo, produto e
 breadcrumbs. O lance inicial não é publicado como preço de venda nos dados
 estruturados, pois a disputa e o valor atual são controlados pelo motor de leilões.
 
-`/sitemap.xml` consulta o catálogo público a cada requisição e inclui a agenda,
-`/faca-seu-leilao`, leilões publicados e seus lotes visíveis. Não inclui a raiz
-(que redireciona permanentemente para `/leiloes`), filtros, buscas ou áreas
-operacionais. Se a API falhar, a rota retorna erro em vez de informar um sitemap
-incompleto como válido. Não são inventadas datas de alteração para o catálogo.
+A raiz `/` é a página inicial canônica. Ela exibe a agenda e os dados estruturados
+de `WebSite` com o nome PR Leilões. `/leiloes` redireciona permanentemente para a
+raiz e preserva os parâmetros de busca, filtro e campanha.
+
+`/sitemap.xml` consulta o catálogo público a cada requisição e inclui a página
+inicial, `/faca-seu-leilao`, leilões publicados e seus lotes visíveis. Se a API
+falhar, a rota retorna erro em vez de informar um sitemap incompleto como válido.
 
 `/robots.txt` informa o sitemap e bloqueia o rastreamento de `/api/`. As páginas
 de conta, login, gestão, acesso negado e broadcast usam `noindex`. As rotas HTML
 continuam rastreáveis para que os buscadores consigam ler essa instrução.
-Buscas e filtros da agenda também usam `noindex, follow` e canonical sem parâmetros.
+Buscas, filtros e avisos da agenda usam `noindex, follow` e apontam para a raiz canônica.
 
 Em produção, configure `AUCTION_APP_URL=https://prleiloes.com` (tem precedência
 sobre `NEXT_PUBLIC_AUCTION_APP_URL`). Para verificar a propriedade no Google
 Search Console por meta tag, informe `GOOGLE_SITE_VERIFICATION` antes de reiniciar
 o serviço. Após o deploy, envie `https://prleiloes.com/sitemap.xml` no Search Console
-e inspecione uma página de leilão e uma de lote. A implementação local não confirma
-indexação nem posições nos resultados de busca.
+e solicite a indexação de `https://prleiloes.com/` pela inspeção de URL.
 
 Validação automatizada: `npm run test:seo`.
 

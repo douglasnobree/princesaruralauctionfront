@@ -5,6 +5,7 @@ import { trackLotClick } from "@/lib/analytics/lot-events";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
 	Bell,
 	ChevronDown,
@@ -214,13 +215,26 @@ export function AuctionLotBidPanel({
 	// The shared snapshot instant keeps the first browser render identical to the server.
 	const [nowMs, setNowMs] = useState(() => Date.parse(initialSnapshot.serverTime) || 0);
 	const isShopping = snapshot.auction.mode === "SHOPPING";
+	const router = useRouter();
 
 	const applySnapshot = useCallback((next: EngineAuctionSnapshot) => {
+		const previousLot = snapshotRef.current.lots.find((item) => item.externalId === lotExternalId || item.id === lotExternalId);
+		const nextLot = next.lots.find((item) => item.externalId === lotExternalId || item.id === lotExternalId);
+		if (previousLot && nextLot && BigInt(nextLot.version) < BigInt(previousLot.version)) return;
+		const returned = previousLot && nextLot && previousLot.startsAt !== nextLot.startsAt && nextLot.status === "OPEN";
+		if (returned) {
+			setProxyMaxBidCents(null);
+			setFeedback(null);
+			++bidHistoryRequestId.current;
+			setBidHistoryLotId(null);
+			setBidHistoryLoading(false);
+		}
 		const merged = mergeKnownBidderNames(snapshotRef.current, next);
 		snapshotRef.current = merged;
 		setSnapshot(merged);
 		setLastSync(new Date());
-	}, []);
+		if (returned) router.refresh();
+	}, [lotExternalId, router]);
 
 	const lot = snapshot.lots.find(
 		(item) => item.externalId === lotExternalId || item.id === lotExternalId,
@@ -338,8 +352,9 @@ export function AuctionLotBidPanel({
 			socket = new WebSocket(`${wsBase}?ticket=${encodeURIComponent(ticket.data.ticket)}&auctionId=${encodeURIComponent(ticket.data.auctionId)}`);
 			socket.onmessage = (event) => {
 				try {
-					const data = JSON.parse(event.data as string) as { snapshot?: EngineAuctionSnapshot };
+					const data = JSON.parse(event.data as string) as { snapshot?: EngineAuctionSnapshot; event?: { eventType?: string } };
 					if (data.snapshot) applySnapshot(data.snapshot);
+					else if (["auction.extended", "lot.reopened", "lot.sale_adjusted"].includes(data.event?.eventType ?? "")) void poll();
 				} catch {
 					// Polling remains the source of recovery when an event is malformed.
 				}
@@ -517,6 +532,11 @@ export function AuctionLotBidPanel({
 			setPurchaseDialogOpen(false);
 			setFeedback({ type: "success", message: "Compra confirmada por " + formatCents(result.data.fixedPriceCents, snapshot.auction.currency) + ". O lote foi vendido para você e a equipe entrará em contato para combinar o pagamento." });
 		} else {
+			if (result.errorCode === "SHOPPING_PURCHASE_CANCELLED") {
+				marketPurchaseIdempotencyKey.current = null;
+				window.sessionStorage.removeItem(marketPurchaseStorageKey);
+				setPurchaseDialogOpen(false);
+			}
 			setFeedback({ type: "error", message: result.error || "Não foi possível concluir a compra deste lote." });
 		}
 		setBusy(false);
@@ -582,8 +602,8 @@ export function AuctionLotBidPanel({
 			<div className="border-l-[3px] border-primary pl-4">
 				<div className="flex flex-wrap items-start justify-between gap-3">
 					<div>
-						<p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">{isShopping ? "Preço do lote" : lot.status === "SOLD" ? "Valor de arremate" : "Último lance"}</p>
-						<p key={`${lot.externalId}:${isShopping ? fixedPriceCents : lot.currentPriceCents}`} className="pr-bid-change mt-1 text-[clamp(1.25rem,6vw,2rem)] font-bold leading-none tabular-nums text-primary">{formatCents(isShopping ? fixedPriceCents : lot.currentPriceCents, snapshot.auction.currency)}</p>
+						<p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">{isShopping ? lot.status === "SOLD" ? "Valor da venda" : "Preço do lote" : lot.status === "SOLD" ? "Valor de arremate" : "Último lance"}</p>
+						<p key={`${lot.externalId}:${lot.winningAmountCents ?? (isShopping ? fixedPriceCents : lot.currentPriceCents)}`} className="pr-bid-change mt-1 text-[clamp(1.25rem,6vw,2rem)] font-bold leading-none tabular-nums text-primary">{formatCents(lot.winningAmountCents ?? (isShopping ? fixedPriceCents : lot.currentPriceCents), snapshot.auction.currency)}</p>
 					</div>
 					{isShopping ? <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-muted-foreground"><Coins className="size-3.5" /> Compra imediata</span> : <button type="button" id={`bid-history-trigger-${lot.externalId}`} aria-expanded={bidHistoryOpen} aria-controls={`bid-history-${lot.externalId}`} onClick={toggleBidHistory} className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-md px-2 text-[11px] font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
 						<Clock3 className="size-3.5" aria-hidden="true" /> Últimos 10 lances

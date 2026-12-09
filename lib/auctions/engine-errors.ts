@@ -40,6 +40,14 @@ export function explainEngineError(code: string | undefined, fallback: string, d
 	if (code === "VERSION_CONFLICT") return "A tela estava desatualizada. Atualizamos o estado oficial; confira os dados e repita a ação.";
 	if (code === "REGISTRATION_REQUIRED") return "Seu cadastro ainda não foi aprovado para este leilão. Solicite a habilitação e aguarde a validação da equipe PR Leilões.";
 	if (code === "SHOPPING_ALREADY_SOLD") return "Este lote acabou de ser comprado por outro participante. Atualize a página para conferir o estado oficial.";
+	if (code === "SHOPPING_PURCHASE_CANCELLED") return "Essa compra foi cancelada. Se o lote estiver disponível, você pode fazer uma nova compra.";
+	if (code === "LOT_NOT_SOLD") return "Só é possível retornar lotes vendidos.";
+	if (code === "LOT_REOPEN_AUCTION_CLOSED") return "O lote só pode retornar enquanto o leilão estiver aberto para lances ou compras.";
+	if (code === "LOT_NOT_RETURNABLE") return "Confira o estado do lote e atualize a tela antes de tentar novamente.";
+	if (code === "INVALID_NEW_DEADLINE") return "Escolha um novo encerramento futuro, depois do prazo atual.";
+	if (code === "AUCTION_NOT_EXTENDABLE") return "A prorrogação fica disponível após o início do leilão.";
+	if (code === "LOT_REQUIRED_TO_EXTEND") return "Retorne um lote para reabrir o leilão.";
+	if (code === "INVALID_SALE_ADJUSTMENT") return "Informe um valor maior que zero e descreva o motivo da correção.";
 	if (code === "SHOPPING_PURCHASE_REQUIRED") return "No Shopping, o lote é comprado pelo preço fixo; não é possível enviar lances tradicionais.";
 	if (code === "UNAUTHORIZED" || code === "AUTH_REQUIRED") return "Sua sessão expirou. Entre novamente para continuar participando.";
 	if (code === "FORBIDDEN") return "Sua conta não tem permissão para executar esta ação neste leilão.";

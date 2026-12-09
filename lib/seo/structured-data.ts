@@ -25,6 +25,7 @@ export function siteStructuredData() {
         "@type": "WebSite",
         "@id": absoluteUrl("/#website"),
         name: SITE_NAME,
+        alternateName: ["PR Leiloes", "PRLeiloes"],
         url: absoluteUrl("/"),
         description: SITE_DESCRIPTION,
         inLanguage: "pt-BR",

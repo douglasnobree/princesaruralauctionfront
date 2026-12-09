@@ -17,6 +17,9 @@ function load(path, mocks = {}, extraSource = "", browser = {}) {
 }
 const formatters = load("lib/auctions/engine-formatters.ts");
 const operationState = load("lib/auctions/operation-state.ts", { "./engine-formatters": formatters });
+const bidWindow = load("lib/auctions/bid-window.ts");
+function AuctionDeadlineDialog() { return null; }
+function ReplaceAuctionSaleDialog() { return null; }
 const participant = { id: "participant-1", displayName: "Ana", participantType: "QUICK" };
 const initialLot = {
   id: "engine-lot-1", externalId: "lot-1", lotNumber: 1, title: "Lote de teste", status: "OPEN",
@@ -186,7 +189,7 @@ test("lot versions are compared as integers and stale prices can still be correc
   assert.equal(operationState.mergeOperationSnapshot(current, correction).lots[0].nextBidCents, "12000");
 });
 
-function setupOperation(read, onFinished) {
+function setupOperation(read, onFinished, initialSnapshot = snapshot(), canManageStatus = true) {
   const values = [];
   const effects = [];
   const cleanups = [];
@@ -214,15 +217,17 @@ function setupOperation(read, onFinished) {
       }
     },
   };
-  const { AuctionOperationPanel } = load("components/Management/AuctionOperationPanel.tsx", {
+  const { AuctionOperationPanel, EngineLotRow } = load("components/Management/AuctionOperationPanel.tsx", {
     react,
     "@/lib/auctions/operation-state": operationState,
+    "@/lib/auctions/bid-window": bidWindow,
+    "@/components/Management/AuctionRecoveryDialogs": { AuctionDeadlineDialog, ReplaceAuctionSaleDialog },
     "@/lib/auctions/manager-read": { managerRead: read },
     "@/hooks/use-visible-poll": { useVisiblePoll() {} },
     "@/hooks/actions/auctionEngineActions": {
       issueRealtimeTicketAction: async () => ({ success: true, data: { ticket: "test-ticket", auctionId: "engine-auction-1" } }),
     },
-  }, "", {
+  }, "\nexport { EngineLotRow };", {
     WebSocket: class {
       constructor(url) { this.url = url; sockets.push(this); }
       close() { this.onclose?.(); }
@@ -232,9 +237,10 @@ function setupOperation(read, onFinished) {
     sockets,
     render() {
       cursor = 0;
-      return AuctionOperationPanel({ auctionId: "auction-1", initialSnapshot: snapshot(), capabilities: { canManageStatus: true, canManageBids: true }, onFinished });
+      return AuctionOperationPanel({ auctionId: "auction-1", initialSnapshot, capabilities: { canManageStatus, canManageBids: true }, onFinished });
     },
     floorProps() { return find(this.render(), (node) => node.type?.name === "FloorBidPanel").props; },
+    lotActions() { return EngineLotRow(find(this.render(), (node) => node.type === EngineLotRow).props); },
     async settle() {
       for (const effect of effects.splice(0)) {
         const cleanup = effect();
@@ -245,6 +251,18 @@ function setupOperation(read, onFinished) {
     close() { for (const cleanup of cleanups) cleanup(); },
   };
 }
+
+test("operators can return a sold lot and must choose a deadline after the auction ends", () => {
+  const sold = snapshot({ ...initialLot, status: "SOLD" });
+  const reopenButton = (incoming, permitted) => find(
+    setupOperation(async () => incoming, undefined, incoming, permitted).lotActions(),
+    (node) => node.type === AuctionDeadlineDialog && node.props.label === "Retornar lote",
+  );
+  assert.equal(reopenButton(sold, true).props.needsDate, false);
+  assert.equal(reopenButton(snapshot(), true), null);
+  assert.equal(reopenButton(sold, false), null);
+  assert.equal(reopenButton({ ...sold, auction: { ...sold.auction, status: "FINISHED" } }, true).props.needsDate, true);
+});
 
 test("the operation panel follows an engine event before the next polling interval", async () => {
   const h = setupOperation(async () => snapshot(advancedLot));

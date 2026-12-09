@@ -73,7 +73,7 @@ export function AuctionLotDetail({
 						Início
 					</Link>
 					<ChevronRight className="size-4" />
-					<Link href="/leiloes" className="inline-flex min-h-11 items-center hover:text-secondary">
+					<Link href="/" className="inline-flex min-h-11 items-center hover:text-secondary">
 						Leilões
 					</Link>
 					<ChevronRight className="size-4" />

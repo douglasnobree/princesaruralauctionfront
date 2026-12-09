@@ -66,7 +66,7 @@ test("snapshot reads explain AUCTION_NOT_FOUND instead of showing a generic erro
 });
 
 test("the seller CTA follows the auction listing", () => {
-  const page = readFileSync(new URL("../app/leiloes/page.tsx", import.meta.url), "utf8");
+  const page = readFileSync(new URL("../app/page.tsx", import.meta.url), "utf8");
   const listingStart = page.indexOf('id="agenda"');
   const listingEnd = page.indexOf("</section>", listingStart);
   const sellerCta = page.indexOf("<AuctionSellerCta />");
