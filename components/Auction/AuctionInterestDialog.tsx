@@ -1,20 +1,21 @@
 "use client";
 
 import { useId, useRef, useState, type FormEvent, type ReactElement } from "react";
-import { CheckCircle2, Loader2 } from "lucide-react";
+import { CheckCircle2, Loader2, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { captureLotInterestAction, createAuctionInterestAction } from "@/hooks/actions/auctionInterestActions";
 import { trackLotClick } from "@/lib/analytics/lot-events";
 
-export function AuctionInterestDialog({ auctionId, lotId, trigger, onSaved }: {
+export function AuctionInterestDialog({ auctionId, lot, trigger, onSaved }: {
   auctionId: string;
-  lotId?: string;
+  lot?: { id: string; whatsappUrl: string };
   trigger: ReactElement;
   onSaved?: () => void;
 }) {
   const id = useId();
+  const lotId = lot?.id;
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -86,11 +87,21 @@ export function AuctionInterestDialog({ auctionId, lotId, trigger, onSaved }: {
             {saved ? "Recebemos seu interesse!" : title}
           </DialogTitle>
           <DialogDescription>
-            {saved ? "Nossa equipe entrará em contato pelo WhatsApp em breve." : lotId ? "Fale com nossa equipe no WhatsApp sobre este lote." : "Cadastre o contato para acompanhar a negociação neste Mercado."}
+            {saved ? "Envie uma mensagem à equipe da Princesa para conversar sobre este lote." : lotId ? "Fale com nossa equipe no WhatsApp sobre este lote." : "Cadastre o contato para acompanhar a negociação neste Mercado."}
           </DialogDescription>
         </DialogHeader>
-        {saved ? (
-          <DialogClose asChild><Button type="button" className="h-11 w-full">Voltar ao lote</Button></DialogClose>
+        {saved && lot ? (
+          <div className="space-y-2">
+            <Button asChild className="h-11 w-full">
+              <a href={lot.whatsappUrl} target="_blank" rel="noopener noreferrer" data-ga-lot-whatsapp>
+                <MessageCircle aria-hidden="true" />
+                Enviar mensagem no WhatsApp
+              </a>
+            </Button>
+            <DialogClose asChild>
+              <Button type="button" variant="outline" className="h-11 w-full">Voltar ao lote</Button>
+            </DialogClose>
+          </div>
         ) : (
           <form className="space-y-4" onSubmit={submit} aria-busy={pending}>
             <fieldset className="space-y-3" disabled={pending}>

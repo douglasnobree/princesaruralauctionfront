@@ -37,6 +37,7 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/dialog";
+import { getAuctionEnquiryUrl } from "@/lib/auction-enquiries";
 import type {
 	EngineAuctionSnapshot,
 	EngineBidHistoryItem,
@@ -602,8 +603,16 @@ export function AuctionLotBidPanel({
 				<p className="mt-1">A etapa de pré-leilão foi encerrada. Os lances serão liberados no início da etapa principal.</p>
 			</div> : isShopping ? <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
 				{shoppingLotAvailable ? (
-					<AuctionInterestDialog auctionId={snapshot.auction.externalId} lotId={lot.externalId}
-						trigger={<Button type="button" className="h-11 w-full">Tenho interesse</Button>} />
+					<AuctionInterestDialog
+						auctionId={snapshot.auction.externalId}
+						lot={{
+							id: lot.externalId,
+							whatsappUrl: getAuctionEnquiryUrl(
+								`Olá! Enviei meu interesse no lote ${String(lot.lotNumber).padStart(2, "0")} - ${lot.title} (${snapshot.auction.title}) e gostaria de atendimento.`,
+							),
+						}}
+						trigger={<Button type="button" className="h-11 w-full">Tenho interesse</Button>}
+					/>
 				) : (
 					<p role="status" className="text-sm text-muted-foreground">Este lote não está recebendo novos interesses agora.</p>
 				)}
