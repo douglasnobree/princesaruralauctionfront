@@ -2,42 +2,58 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { HimetricaAnalytics } from "@/components/Analytics/HimetricaAnalytics";
 import {
   forgetLotOrigin,
   getConsent,
+  getHimetricaConsent,
+  isHimetricaPage,
   publishAnalyticsRoute,
   saveAnalyticsConsent,
   subscribeToConsent,
+  trackHimetricaEvent,
   trackLotClick,
 } from "@/lib/analytics/lot-events";
+import type { User } from "@/types/auth/user";
 
 const publicPages = /^\/(?:leiloes(?:\/[^/]+(?:\/lotes\/[^/]+)?)?|faca-seu-leilao)\/?$/;
 const campaignParameters = ["utm_source", "utm_medium", "utm_campaign", "utm_id", "utm_content", "utm_term", "gclid"];
 const buttonStyle = "min-h-11 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-900 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800";
 
 const getServerConsent = () => null;
+const getServerHimetricaConsent = () => false;
 
-export function GoogleAnalytics({ measurementId, privacyUrl }: { measurementId: string; privacyUrl: string }) {
+export function SiteAnalytics({ measurementId, privacyUrl, user }: {
+  measurementId?: string;
+  privacyUrl: string;
+  user: Pick<User, "id" | "email" | "accountType"> | null;
+}) {
   const pathname = usePathname();
   const consent = useSyncExternalStore(subscribeToConsent, getConsent, getServerConsent);
+  const himetricaConsent = useSyncExternalStore(subscribeToConsent, getHimetricaConsent, getServerHimetricaConsent);
   const [editing, setEditing] = useState(false);
   const preferencesButton = useRef<HTMLButtonElement>(null);
   const configured = useRef(false);
   const previousPath = useRef<string | null>(null);
   const isPublicPage = publicPages.test(pathname);
-  const canMeasure = (isPublicPage || pathname === "/cadastro") && consent === "granted";
-  const showChoices = consent === "undecided" || editing;
-  const disableKey = `ga-disable-${measurementId}` as const;
+  const canMeasure = Boolean(measurementId) && (isPublicPage || pathname === "/cadastro") && consent === "granted";
+  const canMeasureHimetrica = himetricaConsent && isHimetricaPage(pathname);
+  const showChoices = consent === "undecided" || (consent === "granted" && !himetricaConsent) || editing;
+  const disableKey = measurementId ? `ga-disable-${measurementId}` as const : undefined;
+  const showPreferences = pathname === "/" || isPublicPage;
 
   useEffect(() => {
-    window[disableKey] = !canMeasure;
-    if (!canMeasure) {
+    if (disableKey) window[disableKey] = !canMeasure;
+    if (!canMeasure || !measurementId) {
       previousPath.current = null;
-      publishAnalyticsRoute(pathname);
+      publishAnalyticsRoute(pathname, undefined, canMeasureHimetrica);
       if (consent === "denied") forgetLotOrigin();
       return;
     }
-    if (previousPath.current === pathname) return;
+    if (previousPath.current === pathname) {
+      publishAnalyticsRoute(pathname, measurementId, canMeasureHimetrica);
+      return;
+    }
 
     const { origin, search } = window.location;
     const pageUrl = new URL(pathname, origin);
@@ -90,11 +106,11 @@ export function GoogleAnalytics({ measurementId, privacyUrl }: { measurementId: 
       gtag("config", measurementId, { ...page, update: true, send_page_view: false });
     }
     if (isPublicPage) gtag("event", "page_view", { ...page, send_to: measurementId });
-    publishAnalyticsRoute(pathname, measurementId);
-  }, [canMeasure, consent, disableKey, isPublicPage, measurementId, pathname]);
+    publishAnalyticsRoute(pathname, measurementId, canMeasureHimetrica);
+  }, [canMeasure, canMeasureHimetrica, consent, disableKey, isPublicPage, measurementId, pathname]);
 
   useEffect(() => {
-    if (!canMeasure || !isPublicPage) return;
+    if ((!canMeasure && !canMeasureHimetrica) || !isPublicPage) return;
 
     function trackWhatsAppContact(event: MouseEvent) {
       if (event.defaultPrevented || getConsent() !== "granted" || !(event.target instanceof Element)) return;
@@ -106,19 +122,22 @@ export function GoogleAnalytics({ measurementId, privacyUrl }: { measurementId: 
       const source = event.target.closest("[data-ga-whatsapp-contact]")?.getAttribute("data-ga-whatsapp-contact");
       if (source !== "direct" && source !== "prepared_message") return;
 
-      window.gtag?.("event", "whatsapp_contact_click", {
-        contact_source: source,
-        page_location: new URL(pathname, window.location.origin).href,
-        send_to: measurementId,
-      });
+      trackHimetricaEvent("whatsapp_contact_click", { contact_source: source });
+      if (canMeasure) {
+        window.gtag?.("event", "whatsapp_contact_click", {
+          contact_source: source,
+          page_location: new URL(pathname, window.location.origin).href,
+          send_to: measurementId,
+        });
+      }
     }
 
     document.addEventListener("click", trackWhatsAppContact);
     return () => document.removeEventListener("click", trackWhatsAppContact);
-  }, [canMeasure, isPublicPage, measurementId, pathname]);
+  }, [canMeasure, canMeasureHimetrica, isPublicPage, measurementId, pathname]);
 
   function saveConsent(choice: "granted" | "denied") {
-    if (choice === "denied") window[disableKey] = true;
+    if (choice === "denied" && disableKey) window[disableKey] = true;
     saveAnalyticsConsent(choice);
     if (editing) preferencesButton.current?.focus();
     setEditing(false);
@@ -126,17 +145,18 @@ export function GoogleAnalytics({ measurementId, privacyUrl }: { measurementId: 
 
   return (
     <>
-      {isPublicPage && consent !== null && consent !== "undecided" && (
+      <HimetricaAnalytics enabled={canMeasureHimetrica} pathname={pathname} user={user} />
+      {showPreferences && consent !== null && consent !== "undecided" && (
         <div className="px-4 py-3 text-center">
           <button ref={preferencesButton} type="button" className={buttonStyle} aria-expanded={showChoices} onClick={() => setEditing(!editing)}>
             Preferências de cookies
           </button>
         </div>
       )}
-      {isPublicPage && consent !== null && showChoices && (
+      {showPreferences && consent !== null && showChoices && (
         <section aria-label="Cookies de análise" className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 mx-auto max-w-lg rounded-xl border border-slate-200 bg-white p-4 text-slate-900 shadow-lg">
           <p className="text-sm leading-relaxed">
-            Com sua permissão, usamos o Google Analytics para medir visitas, interações com lotes e cadastros no site.{" "}
+            Com sua permissão, usamos {measurementId ? "Google Analytics e Himetrica" : "Himetrica"} para medir visitas, interações com lotes e cadastros. Após o login, a Himetrica associa essa atividade ao seu e-mail e tipo de conta.{" "}
             <a href={privacyUrl} className="font-semibold underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800">Política de privacidade</a>
           </p>
           <div className="mt-3 flex flex-wrap gap-2">

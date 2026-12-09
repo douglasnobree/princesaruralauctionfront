@@ -21,6 +21,7 @@ function setup(consent = "granted") {
     exports: loaded.exports,
     window,
     Event,
+    URLSearchParams,
     localStorage: {
       getItem: () => consent,
       setItem: (_, value) => { consent = value; },
@@ -36,7 +37,7 @@ function setup(consent = "granted") {
     window.location.pathname = path;
     analytics.publishAnalyticsRoute(path, measurementId);
   }
-  return { analytics, events, navigate };
+  return { analytics, events, navigate, window };
 }
 
 test("counts a confirmed public lot once per navigation and keeps clicks specific", () => {
@@ -111,4 +112,41 @@ test("blocks denied consent and keeps later standalone signups free of stale att
     placement: "registration_form", method: "email",
     page_location: origin + "/cadastro", send_to: measurementId,
   });
+});
+
+test("renews consent for Himetrica and delivers the current lot view once to each tracker", () => {
+  const { analytics, events, navigate, window } = setup();
+  navigate(lotPath);
+  analytics.trackLotView("primavera", "novilha-7");
+  assert.equal(analytics.getHimetricaConsent(), false);
+
+  analytics.saveAnalyticsConsent("granted");
+  analytics.publishAnalyticsRoute(lotPath, measurementId, true);
+  analytics.trackLotView("primavera", "novilha-7");
+  analytics.trackLotView("primavera", "novilha-7");
+
+  const himetrica = [];
+  window.himetrica = { track: (name, fields) => himetrica.push({ name, fields: { ...fields } }) };
+  analytics.flushHimetricaEvents();
+  analytics.trackLotView("primavera", "novilha-7");
+  assert.deepEqual(events.map(({ name }) => name), ["lot_view"]);
+  assert.deepEqual(himetrica, [{ name: "lot_view", fields: {
+    auction_slug: "primavera", lot_slug: "novilha-7", placement: "lot_detail",
+  } }]);
+
+  analytics.saveAnalyticsConsent("denied");
+  analytics.trackLotClick("generate_lead", "interest_form");
+  assert.equal(events.length, 1);
+  assert.equal(himetrica.length, 1);
+});
+
+test("avoids Himetrica calls on handoff and broadcast pages or URLs containing a token", () => {
+  const { analytics, navigate, window } = setup("granted-with-himetrica");
+  navigate(lotPath);
+  analytics.publishAnalyticsRoute(lotPath, undefined, true);
+  window.location.search = "?returnTo=%2Fsso%3Fticket%3Dsynthetic";
+  assert.equal(analytics.trackHimetricaEvent("lot_view", {}), false);
+  assert.equal(analytics.isHimetricaPage("/sso"), false);
+  assert.equal(analytics.isHimetricaPage("/broadcast/auction/id"), false);
+  assert.equal(analytics.isHimetricaPage(lotPath, "?utm_source=newsletter"), true);
 });

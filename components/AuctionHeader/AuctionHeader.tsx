@@ -1,15 +1,14 @@
 import { LayoutDashboard, Search, UserRound } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { getUser } from "@/lib/auth/server/session";
 import { getMarketplaceUrl } from "@/lib/config/urls";
+import type { User } from "@/types/auth/user";
 import { AUCTION_MANAGEMENT_ROLES } from "@/types/role-permissions";
 import { AuctionNavigation } from "@/components/AuctionHeader/AuctionNavigation";
 import { AuctionProfileMenu } from "@/components/AuctionHeader/AuctionProfileMenu";
 import { AuctionReturnToLink } from "@/components/Auth/AuctionReturnToLink";
 
-export async function AuctionHeader() {
-  const user = await getUser();
+export function AuctionHeader({ user }: { user: User | null }) {
   const marketplaceUrl = getMarketplaceUrl();
   const canViewManagement = user
     ? AUCTION_MANAGEMENT_ROLES.includes(

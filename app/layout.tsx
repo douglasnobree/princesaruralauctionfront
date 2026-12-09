@@ -3,9 +3,10 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { AuctionHeader } from "@/components/AuctionHeader/AuctionHeader";
 import { AcquisitionCapture } from "@/components/Auction/AcquisitionCapture";
-import { GoogleAnalytics } from "@/components/Analytics/GoogleAnalytics";
+import { SiteAnalytics } from "@/components/Analytics/SiteAnalytics";
 import { AuctionAuthHeaderBoundary } from "@/components/Auth/AuctionAuthHeaderBoundary";
 import { AuctionMotion } from "@/components/Motion/AuctionMotion";
+import { getUser } from "@/lib/auth/server/session";
 import { getAuctionAppUrl, getMarketplaceUrl } from "@/lib/config/urls";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_TITLE } from "@/lib/seo";
 
@@ -81,24 +82,27 @@ export const viewport: Viewport = {
 
 const analyticsId = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID?.trim();
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const user = await getUser();
   return (
     <html lang="pt-BR">
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
         {/* PR Leilões: identidade própria, navegação focada em disputa, lotes e participação; verde floresta, verde folha, amarelo ouro e controles compactos de marketplace. */}
-        <AuctionAuthHeaderBoundary><AuctionHeader /></AuctionAuthHeaderBoundary>
+        <AuctionAuthHeaderBoundary><AuctionHeader user={user} /></AuctionAuthHeaderBoundary>
         <AcquisitionCapture />
         <AuctionMotion />
         <main className="min-h-screen">{children}</main>
-        {analyticsId && /^G-[A-Z0-9]+$/.test(analyticsId) && (
-          <GoogleAnalytics measurementId={analyticsId} privacyUrl={`${getMarketplaceUrl()}/privacidade`} />
-        )}
+        <SiteAnalytics
+          measurementId={analyticsId && /^G-[A-Z0-9]+$/.test(analyticsId) ? analyticsId : undefined}
+          privacyUrl={`${getMarketplaceUrl()}/privacidade`}
+          user={user ? { id: user.id, email: user.email, accountType: user.accountType } : null}
+        />
       </body>
     </html>
   );

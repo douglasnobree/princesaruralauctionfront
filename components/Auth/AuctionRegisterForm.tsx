@@ -108,7 +108,7 @@ export function AuctionRegisterForm({
   const analyticsRoute = useSyncExternalStore(subscribeToAnalyticsRoute, getAnalyticsRoute, getServerAnalyticsRoute);
 
   useEffect(() => {
-    if (analyticsRoute === "/cadastro") trackLotRegistrationStart(returnTo);
+    if (analyticsRoute?.pathname === "/cadastro") trackLotRegistrationStart(returnTo);
   }, [analyticsRoute, returnTo]);
 
   function update<K extends keyof FormValues>(field: K, value: FormValues[K]) {
