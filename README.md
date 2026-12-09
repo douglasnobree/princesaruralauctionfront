@@ -49,9 +49,10 @@ os cliques de saída e as interações com formulários que o Google detecta aut
 O frontend usa `send_page_view: false` para evitar o disparo inicial automático e envia
 os próprios `page_view` ao entrar nas páginas e trocar de rota.
 
-A tag só carrega após o visitante permitir os cookies de análise. A agenda, as
-páginas de leilão e lote e a página Faça seu leilão enviam `page_view`. O visitante
-pode mudar sua escolha em **Preferências de cookies** no fim dessas páginas.
+A medição começa automaticamente e respeita a desativação em **Preferências de
+cookies**. A agenda, as páginas de leilão e lote e a página Faça seu leilão enviam
+`page_view`. A opção de associar a atividade à conta na Himetrica fica nas mesmas
+preferências.
 
 Em **Faça seu leilão**, `whatsapp_contact_click` mede a abertura do WhatsApp.
 `contact_source` vale `direct` para os links diretos e `prepared_message` para o botão
@@ -60,8 +61,8 @@ mensagem nem a URL do WhatsApp. A confirmação do envio ocorre fora do site, po
 isso o fluxo atual não emite `generate_lead`. Mantenha `whatsapp_contact_click` fora
 dos eventos principais de lead.
 
-Após o deploy, use o Tag Assistant e o **DebugView** do GA4. Aceite os cookies de
-análise, navegue da agenda até um lote e confira um `page_view` por página. Em
+Após o deploy, use o Tag Assistant e o **DebugView** do GA4. Navegue da agenda
+até um lote e confira um `page_view` por página. Em
 **Faça seu leilão**, prepare uma mensagem e confira que `whatsapp_contact_click`
 aparece somente quando abrir o WhatsApp, sem parâmetros com dados do formulário.
 

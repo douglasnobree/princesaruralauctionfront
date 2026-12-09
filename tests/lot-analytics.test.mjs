@@ -96,14 +96,14 @@ test("blocks denied consent and keeps later standalone signups free of stale att
   analytics.trackLotView("primavera", "novilha-7");
   analytics.trackLotClick("lot_whatsapp_click", "lot_contact");
   assert.equal(events.length, 0);
-  analytics.saveAnalyticsConsent("granted");
+  analytics.saveAnalyticsPreference("granted");
   analytics.trackLotView("primavera", "novilha-7");
-  analytics.saveAnalyticsConsent("denied");
+  analytics.saveAnalyticsPreference("denied");
   analytics.forgetLotOrigin();
   analytics.trackLotClick("lot_whatsapp_click", "lot_contact");
   navigate("/cadastro");
   analytics.trackEmailSignUp(lotPath);
-  analytics.saveAnalyticsConsent("granted");
+  analytics.saveAnalyticsPreference("granted");
   analytics.trackLotRegistrationStart(lotPath);
   analytics.trackEmailSignUp(lotPath);
 
@@ -114,13 +114,12 @@ test("blocks denied consent and keeps later standalone signups free of stale att
   });
 });
 
-test("renews consent for Himetrica and delivers the current lot view once to each tracker", () => {
-  const { analytics, events, navigate, window } = setup();
+test("delivers the first lot view to both trackers without requiring a stored choice", () => {
+  const { analytics, events, navigate, window } = setup(null);
   navigate(lotPath);
   analytics.trackLotView("primavera", "novilha-7");
-  assert.equal(analytics.getHimetricaConsent(), false);
+  assert.equal(analytics.getAnalyticsPreference(), "granted");
 
-  analytics.saveAnalyticsConsent("granted");
   analytics.publishAnalyticsRoute(lotPath, measurementId, true);
   analytics.trackLotView("primavera", "novilha-7");
   analytics.trackLotView("primavera", "novilha-7");
@@ -134,7 +133,7 @@ test("renews consent for Himetrica and delivers the current lot view once to eac
     auction_slug: "primavera", lot_slug: "novilha-7", placement: "lot_detail",
   } }]);
 
-  analytics.saveAnalyticsConsent("denied");
+  analytics.saveAnalyticsPreference("denied");
   analytics.trackLotClick("generate_lead", "interest_form");
   assert.equal(events.length, 1);
   assert.equal(himetrica.length, 1);

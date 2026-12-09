@@ -3,15 +3,14 @@ const routeEvent = "prleiloes-analytics-route";
 const lotOriginKey = "prleiloes-analytics-last-lot";
 const lotPathPattern = /^\/leiloes\/([a-z0-9_-]+)\/lotes\/([a-z0-9_-]+)\/?(?:[?#]|$)/i;
 
-type Consent = "granted" | "denied";
-type StoredConsent = Consent | "granted-with-himetrica";
+export type AnalyticsPreference = "granted" | "denied" | "granted-with-himetrica";
 type HimetricaProperties = Record<string, string | number | boolean>;
 type Lot = { auction_slug: string; lot_slug: string };
 type LotClick =
   | ["lot_interest_click" | "generate_lead", "interest_form"]
   | ["lot_whatsapp_click", "lot_contact"];
 
-let consentForThisPage: StoredConsent | undefined;
+let consentForThisPage: AnalyticsPreference | undefined;
 let route: { pathname: string; measurementId?: string; himetricaActive: boolean } = {
   pathname: "", himetricaActive: false,
 };
@@ -42,30 +41,22 @@ export function subscribeToConsent(onChange: () => void) {
   };
 }
 
-function readConsent() {
+export function getAnalyticsPreference(): AnalyticsPreference {
   if (consentForThisPage) return consentForThisPage;
   try {
     const saved = localStorage.getItem(consentKey);
-    return saved === "granted" || saved === "denied" || saved === "granted-with-himetrica" ? saved : "undecided";
+    return saved === "denied" || saved === "granted-with-himetrica" ? saved : "granted";
   } catch {
-    return "undecided";
+    return "denied";
   }
 }
 
-export function getConsent() {
-  const saved = readConsent();
-  return saved === "granted-with-himetrica" ? "granted" : saved;
-}
-
-export const getHimetricaConsent = () => readConsent() === "granted-with-himetrica";
-
-export function saveAnalyticsConsent(choice: Consent) {
-  const saved = choice === "granted" ? "granted-with-himetrica" : "denied";
+export function saveAnalyticsPreference(choice: AnalyticsPreference) {
   try {
-    localStorage.setItem(consentKey, saved);
+    localStorage.setItem(consentKey, choice);
     consentForThisPage = undefined;
   } catch {
-    consentForThisPage = saved;
+    consentForThisPage = choice;
   }
   if (choice === "denied") pendingHimetricaEvents.length = 0;
   window.dispatchEvent(new Event(consentKey));
@@ -79,7 +70,7 @@ export function isHimetricaPage(path: string, search = "") {
 }
 
 export function trackHimetricaEvent(name: string, properties: HimetricaProperties) {
-  if (!route.himetricaActive || !getHimetricaConsent() || !isHimetricaPage(window.location.pathname, window.location.search)) return false;
+  if (!route.himetricaActive || getAnalyticsPreference() === "denied" || !isHimetricaPage(window.location.pathname, window.location.search)) return false;
   try {
     if (window.himetrica) window.himetrica.track(name, properties);
     else {
@@ -152,7 +143,7 @@ function sendEvent(
   onceKey?: string,
 ) {
   const { pathname, measurementId } = route;
-  if (getConsent() !== "granted" || pathname !== window.location.pathname) return;
+  if (getAnalyticsPreference() === "denied" || pathname !== window.location.pathname) return;
 
   const himetricaKey = onceKey && `himetrica:${onceKey}`;
   if (!himetricaKey || !sent.has(himetricaKey)) {
@@ -177,7 +168,7 @@ function sendEvent(
 export function trackLotView(auctionSlug: string, lotSlug: string) {
   const { pathname, measurementId, himetricaActive } = route;
   const lot = lotFromPath(pathname);
-  if ((!measurementId && !himetricaActive) || getConsent() !== "granted" || pathname !== window.location.pathname ||
+  if ((!measurementId && !himetricaActive) || getAnalyticsPreference() === "denied" || pathname !== window.location.pathname ||
       lot?.auction_slug !== auctionSlug || lot.lot_slug !== lotSlug) return;
   visibleLot = lot;
   lastLotPath = `/leiloes/${auctionSlug}/lotes/${lotSlug}`;

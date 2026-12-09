@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { flushHimetricaEvents, getHimetricaConsent, isHimetricaPage } from "@/lib/analytics/lot-events";
+import { flushHimetricaEvents, getAnalyticsPreference, isHimetricaPage } from "@/lib/analytics/lot-events";
 import type { User } from "@/types/auth/user";
 
 const apiKey = "hm_81dff76abd7609098df97da0365eac4c6be797e9b85c22a3";
@@ -20,7 +20,16 @@ export function HimetricaAnalytics({ enabled, pathname, user }: {
   useEffect(() => {
     if (!enabled || !isHimetricaPage(pathname, window.location.search)) {
       // The script has its own navigation and lifecycle listeners with no unload API.
-      if (installed.current) window.location.reload();
+      if (installed.current) {
+        if (getAnalyticsPreference() === "denied" && identifiedUser.current) {
+          try {
+            window.himetrica?.reset?.();
+          } catch {
+            // Reload even if the tracker is unable to reset its identity.
+          }
+        }
+        window.location.reload();
+      }
       return;
     }
     if (installed.current) return;
@@ -31,7 +40,7 @@ export function HimetricaAnalytics({ enabled, pathname, user }: {
     script.dataset.apiKey = apiKey;
     script.referrerPolicy = "origin";
     script.addEventListener("load", () => {
-      if (!getHimetricaConsent() || !isHimetricaPage(window.location.pathname, window.location.search)) return;
+      if (getAnalyticsPreference() === "denied" || !isHimetricaPage(window.location.pathname, window.location.search)) return;
       flushHimetricaEvents();
       setReady(true);
     }, { once: true });
@@ -45,12 +54,12 @@ export function HimetricaAnalytics({ enabled, pathname, user }: {
 
   useEffect(() => {
     const tracker = window.himetrica;
-    if (!ready || !enabled || !getHimetricaConsent() || !tracker || userId === identifiedUser.current ||
+    if (!ready || !enabled || getAnalyticsPreference() === "denied" || !tracker || userId === identifiedUser.current ||
         !isHimetricaPage(pathname, window.location.search)) return;
 
     try {
       if (identifiedUser.current) tracker.reset?.();
-      if (userId && email && accountType) {
+      if (userId && email && accountType && getAnalyticsPreference() === "granted-with-himetrica") {
         // The Web Tracker copies extra identify fields into the visitor metadata.
         tracker.identify({ userId, email, type: accountType });
       }
