@@ -10,6 +10,7 @@ import { AuctionResponsiveBanner } from './AuctionResponsiveBanner';
 import { AuctionRegulation } from './AuctionRegulation';
 import { getAuctionIntroDescription } from '@/lib/auctions/description';
 import { AuctionLotCard } from '@/components/Auction/AuctionLotCard';
+import { AuctionMarketLotGrid } from '@/components/Auction/AuctionMarketLotGrid';
 import { AuctionFullGenealogyButton } from '@/components/Auction/AuctionFullGenealogyButton';
 import { AuctionRuntimeBoard } from '@/components/Auction/AuctionRuntimeBoard';
 import {
@@ -244,7 +245,9 @@ export function AuctionLiveExperience({
                   : 'Consulte os lotes disponíveis, vendidos e não vendidos até o encerramento do leilão.'}
               </p>
             </div>
-            {visibleCatalogLots.length > 0 ? (
+            {visibleCatalogLots.length > 0 && mode === 'SHOPPING' && !previewPath ? (
+              <AuctionMarketLotGrid key={externalAuctionId} auctionId={externalAuctionId} lots={visibleCatalogLots} initialSnapshot={initialSnapshot} />
+            ) : visibleCatalogLots.length > 0 ? (
               <div className='grid gap-3 min-[380px]:grid-cols-2 sm:gap-4 xl:grid-cols-3'>
                 {visibleCatalogLots.map((catalogLot) => (
                   <AuctionLotCard

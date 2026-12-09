@@ -79,24 +79,6 @@ export type EngineBidResult = {
   closedAt?: string;
 };
 
-export type EngineMarketPurchaseResult = {
-	status: "SOLD";
-	reservationId: string;
-	lotId: string;
-	lotStatus: "SOLD";
-	sold: true;
-	winnerName: string | null;
-	fixedPriceCents: string;
-	winningAmountCents: string;
-	winnerAwardId: string;
-	settlementId: string;
-	lotSequence: string;
-	version: string;
-	expiresAt: string;
-	closedAt: string;
-	serverTime: string;
-};
-
 export type EngineMarketSale = {
 	saleId: string;
 	lotId: string;
@@ -271,4 +253,19 @@ export type AuctionEnabledParticipantsPage = {
   items: AuctionParticipantSearchResult[];
   hasMore: boolean;
   nextCursor: string | null;
+};
+
+export type AuctionInterestContact = {
+  name: string;
+  phone: string;
+  email?: string;
+};
+
+export type AuctionInterestParticipant = {
+  id: string;
+  name: string;
+  phone: string;
+  email: string | null;
+  enabled: boolean;
+  lots: { id: string; number: number; title: string }[];
 };

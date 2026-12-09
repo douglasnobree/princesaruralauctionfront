@@ -37,7 +37,7 @@ export function AuctionLotCard({ lot, engineLot, currency = "BRL", mode, preBidA
 	const isUnsold = status === "UNSOLD" || status === "CLOSED";
 	const isClosed = isSold || isUnsold || status === "CANCELLED";
 	const marketPrice = engineLot?.fixedPriceCents ?? (lot.startingBidCents == null ? null : String(lot.startingBidCents));
-	const displayPrice = isMarket ? marketPrice : isSold ? engineLot?.winningAmountCents : engineLot?.nextBidCents;
+	const displayPrice = isSold ? engineLot?.winningAmountCents ?? (lot.currentBidCents == null ? null : String(lot.currentBidCents)) : isMarket ? marketPrice : engineLot?.nextBidCents;
 	const bidderName = engineLot ? getBidderDisplayName(engineLot) : null;
 
 	return (
@@ -45,7 +45,7 @@ export function AuctionLotCard({ lot, engineLot, currency = "BRL", mode, preBidA
 			<Link
 				href={href}
 				className="block outline-none focus-visible:ring-3 focus-visible:ring-ring"
-				aria-label={`Abrir lote ${lot.number}: ${lot.title}`}
+				aria-label={`${previewPath || isClosed || isMarket ? "Ver lote" : "Dar lance no lote"} ${lot.number}: ${lot.title}`}
 			>
 				<div className="relative aspect-[16/9] overflow-hidden bg-muted">
 					<Image
@@ -64,7 +64,7 @@ export function AuctionLotCard({ lot, engineLot, currency = "BRL", mode, preBidA
 				{!isMarket || marketEndsAt || isSold || isUnsold ? <div className="border-b bg-muted/55 px-3 py-2">
 					<div className="flex items-center gap-1 text-xs text-muted-foreground">
 						<CalendarDays className="size-3.5 shrink-0" aria-hidden="true" />
-						{isUnsold ? "Lote não vendido" : isSold ? "Lote vendido" : isMarket && marketEndsAt ? `Compras até ${formatEngineBrtInstant(marketEndsAt)}` : lot.status === "OPEN" && lot.closesAt
+						{isUnsold ? "Lote não vendido" : isSold ? "Lote vendido" : isMarket && marketEndsAt ? `Disponível até ${formatEngineBrtInstant(marketEndsAt)}` : lot.status === "OPEN" && lot.closesAt
 							? `Encerra em ${lot.closesAtLabel}`
 							: lot.closesAtLabel}
 					</div>
@@ -81,7 +81,7 @@ export function AuctionLotCard({ lot, engineLot, currency = "BRL", mode, preBidA
 					</div>
 					<div className="flex flex-wrap items-center justify-between gap-2">
 						<span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><Gavel className="size-3.5" aria-hidden="true" />{isUnsold ? "Lote não vendido" : isSold ? "Lote vendido" : isMarket ? "Compra por preço fixo" : preBidActive ? "Pré-leilão aberto" : mode === "LIVE" ? "Disputa ao vivo" : "Disputa por tempo"}</span>
-						<span className="inline-flex min-h-11 items-center gap-1.5 rounded-md bg-secondary px-3 py-2 text-xs font-bold text-secondary-foreground">{previewPath || isClosed ? "Ver lote" : isMarket ? "Comprar" : "Dar lance"} <ArrowRight className="size-3.5" aria-hidden="true" /></span>
+						<span className="inline-flex min-h-11 items-center gap-1.5 rounded-md bg-secondary px-3 py-2 text-xs font-bold text-secondary-foreground">{previewPath || isClosed || isMarket ? "Ver lote" : "Dar lance"} <ArrowRight className="size-3.5" aria-hidden="true" /></span>
 					</div>
 
 					{lot.payment ? (

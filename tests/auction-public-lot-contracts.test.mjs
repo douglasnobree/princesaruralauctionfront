@@ -134,17 +134,19 @@ test("registration enables WhatsApp updates by default and keeps per-auction rev
 	assert.match(actions, /whatsappOptIn = true/);
 });
 
-test("shopping uses one purchase CTA and preserves the signed-in eligibility checks", async () => {
-	const panel = await read("components/Auction/AuctionLotBidPanel.tsx");
-	const shopping = panel.split('visitor === "guest" && purchaseContact')[1].split("handlePrimaryBid")[0];
-
-	assert.match(shopping, /href=\{purchaseContact\.signupHref\} onClick=\{\(\) => trackLotClick\("lot_buy_click", "purchase_panel"\)\}>Comprar<\/Link>/);
-	assert.match(shopping, /Aguardando validação manual\. Você poderá comprar assim que for habilitado/);
-	assert.match(shopping, /Sua participação não está habilitada/);
-	assert.match(shopping, /trackLotClick\("lot_buy_click", "purchase_panel"\); if \(shoppingPurchaseOpen\) setPurchaseDialogOpen\(true\); else void requireRegistration\(\)/);
-	assert.doesNotMatch(shopping, />Solicitar habilitação</);
-	assert.match(panel, /if \(!shoppingPurchaseOpen\) return;/);
-	assert.match(panel, /buyMarketLotAction\(snapshot.auction.externalId, lot.externalId, idempotencyKey\)/);
+test("Mercado captures interest on the lot page without a session or an immediate purchase", async () => {
+	const [card, panel, dialog, actions] = await Promise.all([
+		read("components/Auction/AuctionLotCard.tsx"),
+		read("components/Auction/AuctionLotBidPanel.tsx"),
+		read("components/Auction/AuctionInterestDialog.tsx"),
+		read("hooks/actions/auctionInterestActions.ts"),
+	]);
+	assert.match(card, /isClosed \|\| isMarket \? "Ver lote" : "Dar lance"/);
+	assert.match(panel, /shoppingLotAvailable \? \(\s*<AuctionInterestDialog[\s\S]*?>Tenho interesse<\/Button>/);
+	assert.doesNotMatch(panel, /buyMarketLotAction|getShoppingLotRegistrationAction/);
+	assert.match(dialog, /Receber atendimento no WhatsApp/);
+	assert.match(dialog, /Recebemos seu interesse!/);
+	assert.match(actions, /\/interest`[^\n]*"POST", contact, true/);
 });
 
 test("non-live auctions always use the lot catalog, regardless of execution status", async () => {

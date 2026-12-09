@@ -1,10 +1,8 @@
 "use client";
 
 import { detectAcquisitionSource } from "@/lib/auctions/acquisition-sources";
-import { trackLotClick } from "@/lib/analytics/lot-events";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
 	Bell,
@@ -28,12 +26,9 @@ import {
 	issueRealtimeTicketAction,
 	placeBidAction,
 	registerAuctionAction,
-	buyMarketLotAction,
 	setProxyBidAction,
 } from "@/hooks/actions/auctionEngineActions";
-import { getShoppingLotRegistrationAction } from "@/hooks/actions/auctionShoppingActions";
-import { ShoppingPurchaseDialog } from "@/components/Auction/ShoppingPurchaseDialog";
-import { ShoppingSignupDialog } from "@/components/Auction/ShoppingSignupDialog";
+import { AuctionInterestDialog } from "@/components/Auction/AuctionInterestDialog";
 import {
 	Dialog,
 	DialogContent,
@@ -46,7 +41,6 @@ import type {
 	EngineAuctionSnapshot,
 	EngineBidHistoryItem,
 	EngineBidResult,
-	EngineMarketPurchaseResult,
 } from "@/lib/auctions/engine-types";
 import {
 	getEngineQuickBidOptions,
@@ -139,26 +133,6 @@ function formatBidMessage(result: EngineBidResult, currency: string) {
 	return "Lance aceito e atualizado no placar oficial.";
 }
 
-function updateLotFromMarketPurchase(snapshot: EngineAuctionSnapshot, result: EngineMarketPurchaseResult): EngineAuctionSnapshot {
-	return {
-		...snapshot,
-		lots: snapshot.lots.map((lot) => lot.id !== result.lotId && lot.externalId !== result.lotId
-			? lot
-			: {
-				...lot,
-				status: "SOLD",
-				fixedPriceCents: result.fixedPriceCents,
-				winnerName: result.winnerName,
-				winningAmountCents: result.winningAmountCents,
-				endsAt: result.closedAt,
-				closedAt: result.closedAt,
-				lotSequence: result.lotSequence,
-				version: result.version,
-			}),
-		serverTime: result.serverTime,
-	};
-}
-
 type PanelFeedback = { type: "success" | "error"; message: string };
 type RegistrationState = "checking" | "available" | "pending" | "approved" | "suspended";
 
@@ -175,12 +149,10 @@ export function AuctionLotBidPanel({
 	initialSnapshot,
 	lotExternalId,
 	catalogClosesAt,
-	purchaseContact,
 }: {
 	initialSnapshot: EngineAuctionSnapshot;
 	lotExternalId: string;
 	catalogClosesAt?: string | null;
-	purchaseContact?: { signupHref: string; whatsappHref: string };
 }) {
 	const [snapshot, setSnapshot] = useState(initialSnapshot);
 	const snapshotRef = useRef(initialSnapshot);
@@ -190,10 +162,8 @@ export function AuctionLotBidPanel({
 	);
 	const [selectedBidValue, setSelectedBidValue] = useState(initialLot?.nextBidCents ?? "custom");
 	const [busy, setBusy] = useState(false);
-	const [pending, setPending] = useState<"quick" | "custom" | "proxy" | "reserve" | null>(null);
+	const [pending, setPending] = useState<"quick" | "custom" | "proxy" | null>(null);
 	const [registration, setRegistration] = useState<RegistrationState>("checking");
-	const [visitor, setVisitor] = useState<"checking" | "guest" | "signed-in" | "unknown">("checking");
-	const buyLink = useRef<HTMLAnchorElement>(null);
 	const [proxyMaxBidCents, setProxyMaxBidCents] = useState<string | null>(null);
 	const [feedback, setFeedback] = useState<PanelFeedback | null>(null);
 	const [lastSync, setLastSync] = useState<Date | null>(null);
@@ -207,10 +177,7 @@ export function AuctionLotBidPanel({
 	const [bidHistoryLoaded, setBidHistoryLoaded] = useState(false);
 	const [bidHistoryError, setBidHistoryError] = useState<string | null>(null);
 	const bidHistoryRequestId = useRef(0);
-	const marketPurchaseIdempotencyKey = useRef<string | null>(null);
-	const marketPurchaseStorageKey = "pr-auction-market-purchase:" + snapshot.auction.externalId + ":" + lotExternalId;
 	const [loginDialogOpen, setLoginDialogOpen] = useState(false);
-	const [purchaseDialogOpen, setPurchaseDialogOpen] = useState(false);
 	const [registrationDialogOpen, setRegistrationDialogOpen] = useState(false);
 	// The shared snapshot instant keeps the first browser render identical to the server.
 	const [nowMs, setNowMs] = useState(() => Date.parse(initialSnapshot.serverTime) || 0);
@@ -286,18 +253,15 @@ export function AuctionLotBidPanel({
 	const effectiveSelectedBidValue = selectedBidValue !== "custom" && !quickBids.includes(selectedBidValue) ? quickBids[0] ?? "custom" : selectedBidValue;
 
 	useEffect(() => {
-		marketPurchaseIdempotencyKey.current = window.sessionStorage.getItem(marketPurchaseStorageKey);
 		return () => { bidHistoryRequestId.current += 1; };
-	}, [marketPurchaseStorageKey]);
+	}, [lotExternalId]);
 
 	useEffect(() => {
+		if (isShopping) return;
 		let active = true;
 		async function checkRegistration() {
-			const { registration: result, visitor } = isShopping
-				? await getShoppingLotRegistrationAction(snapshot.auction.externalId)
-				: { registration: await getAuctionRegistrationAction(snapshot.auction.externalId), visitor: null };
+			const result = await getAuctionRegistrationAction(snapshot.auction.externalId);
 			if (!active) return;
-			if (visitor) setVisitor(visitor);
 			setRegistration(result.success ? registrationState(result.data?.status, result.data?.globallyEnabled) : "available");
 		}
 		void checkRegistration();
@@ -307,14 +271,14 @@ export function AuctionLotBidPanel({
 	}, [isShopping, snapshot.auction.externalId]);
 
 	useEffect(() => {
-		if (registration !== "pending") return;
+		if (isShopping || registration !== "pending") return;
 		let active = true;
 		const check = async () => {
 			const result = await getAuctionRegistrationAction(snapshot.auction.externalId);
 			if (!active || !result.success) return;
 			const nextState = registrationState(result.data?.status, result.data?.globallyEnabled);
 			setRegistration(nextState);
-			if (nextState === "approved") setFeedback({ type: "success", message: isShopping ? "Seu cadastro foi aprovado. Você já pode comprar este lote." : "Seu cadastro foi aprovado. Você já pode enviar lances." });
+			if (nextState === "approved") setFeedback({ type: "success", message: "Seu cadastro foi aprovado. Você já pode enviar lances." });
 		};
 		const timer = window.setInterval(() => void check(), 5000);
 		return () => { active = false; window.clearInterval(timer); };
@@ -410,7 +374,6 @@ export function AuctionLotBidPanel({
 	const isLotClosed = ["SOLD", "UNSOLD", "CLOSED", "CANCELLED"].includes(lot.status);
 	const bidWindowOpen = auctionAcceptsBids(snapshot.auction, nowMs) && lot.status === "OPEN";
 	const shoppingLotAvailable = isShoppingLotAvailable(snapshot.auction, lot, nowMs);
-	const shoppingPurchaseOpen = shoppingLotAvailable && registration === "approved" && visitor === "signed-in";
 	const isOpeningPause = !isShopping && snapshot.auction.status === "SCHEDULED" && isPreBidClosed(snapshot.auction, nowMs) && Boolean(snapshot.auction.startsAt) && nowMs < new Date(snapshot.auction.startsAt as string).getTime();
 	const bidderName = lot.status === "SOLD" ? getWinnerDisplayName(lot) : getBidderDisplayName(lot);
 	const leaderHistoryBidId = lot.currentBidderAlias
@@ -437,7 +400,7 @@ export function AuctionLotBidPanel({
 		if (result.success && result.data) {
 			const nextState = registrationState(result.data.status);
 			setRegistration(nextState);
-			setFeedback({ type: "success", message: nextState === "approved" ? (isShopping ? "Cadastro confirmado. Você já pode comprar este lote." : "Cadastro confirmado. Você já pode enviar lances neste lote.") : "Solicitação enviada. A equipe PR Leilões fará a validação do seu cadastro." });
+			setFeedback({ type: "success", message: nextState === "approved" ? "Cadastro confirmado. Você já pode enviar lances neste lote." : "Solicitação enviada. A equipe PR Leilões fará a validação do seu cadastro." });
 			setRegistrationDialogOpen(false);
 		} else {
 			setRegistration("available");
@@ -512,37 +475,6 @@ export function AuctionLotBidPanel({
 		await submit(cents, proxy, proxy ? "proxy" : "custom");
 	};
 
-	const confirmPurchase = async () => {
-		if (busy) return;
-		if (!shoppingPurchaseOpen) return;
-		setBusy(true);
-		setPending("reserve");
-		const idempotencyKey = marketPurchaseIdempotencyKey.current ?? window.sessionStorage.getItem(marketPurchaseStorageKey) ?? crypto.randomUUID();
-		marketPurchaseIdempotencyKey.current = idempotencyKey;
-		window.sessionStorage.setItem(marketPurchaseStorageKey, idempotencyKey);
-		const result = await buyMarketLotAction(snapshot.auction.externalId, lot.externalId, idempotencyKey);
-		if (!result.success && isAuctionAuthenticationError(result.errorCode)) {
-			setFeedback(null);
-			setPurchaseDialogOpen(false);
-			setLoginDialogOpen(true);
-		} else if (result.success && result.data) {
-			applySnapshot(updateLotFromMarketPurchase(snapshotRef.current, result.data));
-			marketPurchaseIdempotencyKey.current = null;
-			window.sessionStorage.removeItem(marketPurchaseStorageKey);
-			setPurchaseDialogOpen(false);
-			setFeedback({ type: "success", message: "Compra confirmada por " + formatCents(result.data.fixedPriceCents, snapshot.auction.currency) + ". O lote foi vendido para você e a equipe entrará em contato para combinar o pagamento." });
-		} else {
-			if (result.errorCode === "SHOPPING_PURCHASE_CANCELLED") {
-				marketPurchaseIdempotencyKey.current = null;
-				window.sessionStorage.removeItem(marketPurchaseStorageKey);
-				setPurchaseDialogOpen(false);
-			}
-			setFeedback({ type: "error", message: result.error || "Não foi possível concluir a compra deste lote." });
-		}
-		setBusy(false);
-		setPending(null);
-	};
-
 	const unavailableMessage = registration !== "approved"
 		? registration === "pending"
 			? "Sua solicitação está aguardando validação manual. Você já pode enviar lances; eles ficarão ocultos e fora da contagem oficial até a habilitação."
@@ -598,20 +530,20 @@ export function AuctionLotBidPanel({
 
 	return (
 		<>
-		<section className="space-y-4" aria-label={`${isShopping ? "Compra" : "Lances"} do lote ${lot.lotNumber}`}>
+		<section className="space-y-4" aria-label={`${isShopping ? "Venda" : "Lances"} do lote ${lot.lotNumber}`}>
 			<div className="border-l-[3px] border-primary pl-4">
 				<div className="flex flex-wrap items-start justify-between gap-3">
 					<div>
 						<p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">{isShopping ? lot.status === "SOLD" ? "Valor da venda" : "Preço do lote" : lot.status === "SOLD" ? "Valor de arremate" : "Último lance"}</p>
 						<p key={`${lot.externalId}:${lot.winningAmountCents ?? (isShopping ? fixedPriceCents : lot.currentPriceCents)}`} className="pr-bid-change mt-1 text-[clamp(1.25rem,6vw,2rem)] font-bold leading-none tabular-nums text-primary">{formatCents(lot.winningAmountCents ?? (isShopping ? fixedPriceCents : lot.currentPriceCents), snapshot.auction.currency)}</p>
 					</div>
-					{isShopping ? <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-muted-foreground"><Coins className="size-3.5" /> Compra imediata</span> : <button type="button" id={`bid-history-trigger-${lot.externalId}`} aria-expanded={bidHistoryOpen} aria-controls={`bid-history-${lot.externalId}`} onClick={toggleBidHistory} className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-md px-2 text-[11px] font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+					{isShopping ? <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-muted-foreground"><Coins className="size-3.5" /> Preço fixo</span> : <button type="button" id={`bid-history-trigger-${lot.externalId}`} aria-expanded={bidHistoryOpen} aria-controls={`bid-history-${lot.externalId}`} onClick={toggleBidHistory} className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-md px-2 text-[11px] font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
 						<Clock3 className="size-3.5" aria-hidden="true" /> Últimos 10 lances
 						<ChevronDown className={`size-3.5 transition-transform ${bidHistoryOpen ? "rotate-180" : ""}`} aria-hidden="true" />
 					</button>}
 				</div>
 				<p className="mt-3 text-xs font-semibold uppercase text-muted-foreground">
-					{isShopping ? lot.status === "SOLD" && bidderName ? <>Comprador: <span className="text-foreground">{bidderName}</span></> : "Nenhuma compra confirmada" : bidderName ? <>Lance feito por <span className="text-foreground">{bidderName}</span></> : "Nenhum lance confirmado"}
+					{isShopping ? lot.status === "SOLD" ? "Venda registrada" : "Negociação pelo WhatsApp" : bidderName ? <>Lance feito por <span className="text-foreground">{bidderName}</span></> : "Nenhum lance confirmado"}
 				</p>
 				{!isShopping ? <div id={`bid-history-${lot.externalId}`} role="region" aria-labelledby={`bid-history-trigger-${lot.externalId}`} hidden={!bidHistoryOpen} className="mt-4 space-y-3 border-t pt-3">
 					<div className="flex flex-wrap items-center justify-between gap-2">
@@ -664,45 +596,16 @@ export function AuctionLotBidPanel({
 
 			{isLotClosed ? <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
 				<p className="font-bold">{lot.status === "SOLD" ? "Lote vendido" : lot.status === "CANCELLED" ? "Lote cancelado" : "Lote encerrado"}</p>
-				<p className="mt-1">{isShopping ? "Não é possível comprar este lote." : "Não é possível enviar novos lances neste lote."}</p>
+				{!isShopping ? <p className="mt-1">Não é possível enviar novos lances neste lote.</p> : null}
 			</div> : isOpeningPause ? <div role="status" className="rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-900">
 				<p className="font-bold">Aguardando abertura</p>
 				<p className="mt-1">A etapa de pré-leilão foi encerrada. Os lances serão liberados no início da etapa principal.</p>
-			</div> : isShopping ? <div className="space-y-3 rounded-xl border border-primary/20 bg-primary/5 p-4">
-				<p className="text-xs font-semibold uppercase tracking-[0.12em] text-primary">Compra imediata</p>
-				{!shoppingLotAvailable ? (
-					<p role="status" className="text-sm text-muted-foreground">Este lote não está disponível para compra agora.</p>
-				) : visitor === "guest" && purchaseContact ? (
-					<>
-						<Button asChild className="h-11 w-full">
-							<Link ref={buyLink} href={purchaseContact.signupHref} onClick={() => trackLotClick("lot_buy_click", "purchase_panel")}>Comprar</Link>
-						</Button>
-						<ShoppingSignupDialog
-							lotLabel={`Lote ${String(lot.lotNumber).padStart(2, "0")} · ${lot.title}`}
-							signupHref={purchaseContact.signupHref}
-							whatsappHref={purchaseContact.whatsappHref}
-							buyLink={buyLink}
-						/>
-					</>
-				) : visitor === "checking" || registration === "checking" ? (
-					<p role="status" className="text-sm text-muted-foreground">Verificando cadastro…</p>
-				) : visitor === "unknown" ? (
-					<p role="status" className="text-sm text-muted-foreground">Não foi possível verificar sua sessão. Recarregue a página para tentar novamente.</p>
-				) : registration === "pending" ? (
-					<p role="status" className="flex items-center gap-2 text-sm font-semibold text-amber-700"><Clock3 className="size-4 shrink-0" aria-hidden="true" />Aguardando validação manual. Você poderá comprar assim que for habilitado.</p>
-				) : registration === "suspended" ? (
-					<p role="status" className="flex items-center gap-2 text-sm font-semibold text-red-700"><CircleAlert className="size-4 shrink-0" aria-hidden="true" />Sua participação não está habilitada para este leilão. Entre em contato com a equipe PR Leilões.</p>
+			</div> : isShopping ? <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
+				{shoppingLotAvailable ? (
+					<AuctionInterestDialog auctionId={snapshot.auction.externalId} lotId={lot.externalId}
+						trigger={<Button type="button" className="h-11 w-full">Tenho interesse</Button>} />
 				) : (
-					<>
-						<p className="text-sm text-muted-foreground">
-							{shoppingPurchaseOpen
-								? "A confirmação marca este lote como vendido. A equipe entrará em contato para combinar o pagamento."
-								: "Para seguir com a compra, solicite a habilitação do seu cadastro."}
-						</p>
-						<Button type="button" className="h-11 w-full" disabled={busy} onClick={() => { trackLotClick("lot_buy_click", "purchase_panel"); if (shoppingPurchaseOpen) setPurchaseDialogOpen(true); else void requireRegistration(); }}>
-							Comprar
-						</Button>
-					</>
+					<p role="status" className="text-sm text-muted-foreground">Este lote não está recebendo novos interesses agora.</p>
 				)}
 			</div> : <>
 			<div className="flex gap-2">
@@ -789,8 +692,7 @@ export function AuctionLotBidPanel({
 				</DialogContent>
 			</Dialog>
 		</section>
-		<ShoppingPurchaseDialog open={purchaseDialogOpen && (shoppingPurchaseOpen || pending === "reserve")} onOpenChange={setPurchaseDialogOpen} lotTitle={lot.title} priceLabel={formatCents(fixedPriceCents, snapshot.auction.currency)} isSubmitting={pending === "reserve"} onConfirm={() => void confirmPurchase()} />
-		<AuctionLoginDialog open={loginDialogOpen} onOpenChange={setLoginDialogOpen} shopping={isShopping} />
+		<AuctionLoginDialog open={loginDialogOpen} onOpenChange={setLoginDialogOpen} />
 		<AuctionRegistrationDialog auctionId={snapshot.auction.externalId} open={registrationDialogOpen} onOpenChange={setRegistrationDialogOpen} onConfirm={confirmRegistration} />
 		</>
 	);

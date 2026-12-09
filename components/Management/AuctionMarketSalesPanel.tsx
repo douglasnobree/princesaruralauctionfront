@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { CheckCircle2, Loader2, RefreshCw, ShoppingCart } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { listMarketSalesAction } from "@/hooks/actions/auctionEngineActions";
@@ -43,8 +44,9 @@ export function AuctionMarketSalesPanel({ auctionId }: { auctionId: string }) {
 				</div>
 				<h2 id="market-sales-title" className="mt-2 text-xl font-bold tracking-tight sm:text-2xl">Vendas do Mercado</h2>
 				<p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">
-					Quando um participante habilitado compra, o comprador é confirmado e o lote fica vendido no mesmo ato. A equipe deve entrar em contato para combinar o pagamento fora do sistema.
+					Feche a negociação pelo WhatsApp e registre a venda no cadastro do interessado.
 				</p>
+				<Button asChild variant="outline" className="mt-4 min-h-10"><Link href={`/admin/leiloes/${encodeURIComponent(auctionId)}?aba=participantes`}>Ir para Participantes</Link></Button>
 			</header>
 
 			{error ? <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">{error}</p> : null}
@@ -55,7 +57,7 @@ export function AuctionMarketSalesPanel({ auctionId }: { auctionId: string }) {
 				<div className="rounded-xl border border-dashed bg-card p-8 text-center">
 					<CheckCircle2 className="mx-auto size-7 text-secondary" aria-hidden="true" />
 					<p className="mt-2 font-semibold">Nenhuma venda registrada.</p>
-					<p className="mt-1 text-sm text-muted-foreground">As compras confirmadas aparecerão aqui com os dados do comprador.</p>
+					<p className="mt-1 text-sm text-muted-foreground">Os lotes vendidos aparecerão aqui com os dados do comprador.</p>
 				</div>
 			) : (
 				<div className="space-y-3">

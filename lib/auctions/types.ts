@@ -33,6 +33,7 @@ export type AuctionLot = {
 	category: AuctionCategory;
 	status: AuctionLotStatus;
 	startingBidCents?: number | null;
+	currentBidCents?: number | null;
 	image: string;
 	images: AuctionImage[];
 	closesAt?: string | null;

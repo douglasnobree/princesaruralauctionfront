@@ -555,7 +555,7 @@ export function AuctionOperationPanel({
         </nav>
         <div key={activeTool} className="management-panel-enter">
           {activeTool === "bids" ? <div className="space-y-4">{historyLot && capabilities.canViewBids ? <AuctionBidHistory key={`${historyLot.externalId}:${historyLot.startsAt ?? ""}`} auctionId={auctionId} lot={historyLot} canManage={canBid && !syncError && !pendingBidRecovery} onChanged={() => void refresh()} /> : null}{canOperate ? <AuctionPendingEligibilityBids auctionId={auctionId} canManageParticipants={canOperate && !pendingBidRecovery} /> : null}</div> : null}
-          {activeTool === "participants" ? <AuctionParticipantsPanel auctionId={auctionId} lots={lots} capabilities={capabilities} /> : null}
+          {activeTool === "participants" ? <AuctionParticipantsPanel auctionId={auctionId} lots={lots} capabilities={capabilities} isMarket={auction.mode === "SHOPPING"} /> : null}
           {activeTool === "broadcast" ? <div className="space-y-4">      {auction.mode === "LIVE" ? (
         <details className="rounded-2xl border border-[#dfe8e2] bg-white p-4 shadow-sm sm:p-5">
           <summary className="min-h-11 cursor-pointer font-semibold">Fonte da transmissão · {snapshot.stream?.status === "LIVE" ? "Ao vivo" : "Configurar"}</summary>

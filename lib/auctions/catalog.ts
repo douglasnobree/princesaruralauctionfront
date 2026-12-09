@@ -71,6 +71,7 @@ type ApiAuctionLot = {
 	category: AuctionCategory;
 	status: AuctionLotStatus;
 	startingBidCents?: number | null;
+	currentBidCents?: number | null;
 	paymentDescription?: string | null;
 	deliveryDescription?: string | null;
 	details?: unknown;
@@ -246,6 +247,7 @@ function mapLot(lot: ApiAuctionLot, auctionSlug?: string, mode?: Auction["mode"]
 		category: lot.category,
 		status: lot.status,
 		startingBidCents: lot.startingBidCents ?? null,
+		currentBidCents: lot.currentBidCents ?? null,
 		mode,
 		image: images[0]?.url ?? PLACEHOLDER_IMAGE,
 		images,

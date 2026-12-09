@@ -6,7 +6,7 @@ const lotPathPattern = /^\/leiloes\/([a-z0-9_-]+)\/lotes\/([a-z0-9_-]+)\/?(?:[?#
 type Consent = "granted" | "denied";
 type Lot = { auction_slug: string; lot_slug: string };
 type LotClick =
-  | ["lot_buy_click", "purchase_panel"]
+  | ["lot_interest_click" | "generate_lead", "interest_form"]
   | ["lot_whatsapp_click", "lot_contact"];
 
 let consentForThisPage: Consent | undefined;

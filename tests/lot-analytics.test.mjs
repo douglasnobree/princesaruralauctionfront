@@ -43,26 +43,28 @@ test("counts a confirmed public lot once per navigation and keeps clicks specifi
   const { analytics, events, navigate } = setup();
   navigate(lotPath);
   analytics.trackLotView("primavera", "wrong-lot");
-  analytics.trackLotClick("lot_buy_click", "purchase_panel");
+  analytics.trackLotClick("lot_interest_click", "interest_form");
   assert.equal(events.length, 0);
 
   analytics.trackLotView("primavera", "novilha-7");
   analytics.trackLotView("primavera", "novilha-7");
-  analytics.trackLotClick("lot_buy_click", "purchase_panel");
+  analytics.trackLotClick("lot_interest_click", "interest_form");
+  analytics.trackLotClick("generate_lead", "interest_form");
   analytics.trackLotClick("lot_whatsapp_click", "lot_contact");
   navigate("/leiloes/primavera");
-  analytics.trackLotClick("lot_buy_click", "purchase_panel");
+  analytics.trackLotClick("lot_interest_click", "interest_form");
   navigate(lotPath);
   analytics.trackLotView("primavera", "novilha-7");
 
   assert.deepEqual(events.map(({ name, fields }) => [name, fields.placement]), [
     ["lot_view", "lot_detail"],
-    ["lot_buy_click", "purchase_panel"],
+    ["lot_interest_click", "interest_form"],
+    ["generate_lead", "interest_form"],
     ["lot_whatsapp_click", "lot_contact"],
     ["lot_view", "lot_detail"],
   ]);
   assert.deepEqual(events[1].fields, {
-    auction_slug: "primavera", lot_slug: "novilha-7", placement: "purchase_panel",
+    auction_slug: "primavera", lot_slug: "novilha-7", placement: "interest_form",
     page_location: origin + lotPath, send_to: measurementId,
   });
 });

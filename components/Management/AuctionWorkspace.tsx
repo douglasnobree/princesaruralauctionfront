@@ -257,7 +257,7 @@ export function AuctionWorkspace({
           <AuctionPendingEligibilityBids auctionId={auction.id} canManageParticipants={capabilities.canManageStatus} />
         </section>
       ) : null}
-      {tab === "participantes" ? <AuctionParticipantsPanel auctionId={auction.id} lots={lots} capabilities={capabilities} /> : null}
+      {tab === "participantes" ? <AuctionParticipantsPanel auctionId={auction.id} lots={lots} capabilities={capabilities} isMarket={isMarket} /> : null}
       {tab === "vendas" && auction.mode === "SHOPPING" && capabilities.canManageStatus ? <AuctionMarketSalesPanel auctionId={auction.id} /> : null}
       {tab === "comunicacao" ? <AuctionCommunicationPanel auctionId={auction.id} canNotify={capabilities.canNotifyParticipants} /> : null}
       {tab === "operacao" ? <AuctionOperationPanel key={`${auction.id}:${engineSnapshot ? "ready" : "pending"}`} auctionId={auction.id} initialSnapshot={engineSnapshot} initialError={engineError} capabilities={capabilities} lots={lots} onFinished={(auctionId) => setOperationStatus({ auctionId, status: "CLOSED" })} onReopened={(auctionId) => setOperationStatus({ auctionId, status: "OPEN" })} /> : null}
